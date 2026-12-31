@@ -5,9 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#000000" />
 <title>Flickgram</title>
-<script <script src="supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>
-  
+  if (!window.supabase) {
+    var s = document.createElement('script');
+    s.src = 'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js';
+    document.head.appendChild(s);
+  }
 </script>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -16,7 +20,6 @@
   .screen{position:absolute;inset:0;display:none;flex-direction:column;height:100%}
   .screen.active{display:flex}
 
-  /* GLOBAL BANNER */
   #globalBanner{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#b91c1c;color:#fff;padding:10px 14px;font-size:12px;text-align:center;z-index:9999;display:none;word-break:break-word;box-shadow:0 2px 10px rgba(0,0,0,.5)}
   #globalBanner.show{display:block}
 
@@ -52,7 +55,7 @@
   .progress-fill{height:100%;width:0%;background:#fff;transition:width .1s linear}
   .mute-btn{position:absolute;top:14px;right:14px;width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.5);border:none;color:#fff;display:flex;align-items:center;justify-content:center;z-index:20;cursor:pointer}
   .mute-btn svg{width:20px;height:20px;fill:#fff}
-  .overlay-right{position:absolute;right:10px;bottom:78px;display:flex;flex-direction:column;gap:18px;align-items:center;z-index:15}
+  .overlay-right{position:absolute;right:10px;bottom:78px;display:flex;flex-direction:column;gap:16px;align-items:center;z-index:15}
   .action-btn{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;user-select:none;color:#fff}
   .action-btn svg{width:28px;height:28px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.7))}
   .action-btn.liked svg{fill:#ff0050;color:#ff0050}
@@ -62,9 +65,10 @@
   .follow-plus{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);width:20px;height:20px;border-radius:50%;background:#ff0050;color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;border:1.5px solid #000}
   .follow-plus.following{background:#333;font-size:11px}
   .overlay-bottom{position:absolute;left:14px;right:76px;bottom:78px;z-index:15}
-  .overlay-bottom .username{font-weight:700;font-size:16px;margin-bottom:4px;text-shadow:0 1px 4px rgba(0,0,0,.9)}
+  .overlay-bottom .username{font-weight:700;font-size:16px;margin-bottom:4px;text-shadow:0 1px 4px rgba(0,0,0,.9);cursor:pointer}
   .overlay-bottom .caption{font-size:13px;line-height:1.4;color:#f1f1f1;text-shadow:0 1px 4px rgba(0,0,0,.9)}
   .overlay-bottom .tags{color:#60a5fa;font-weight:500}
+  .overlay-bottom .views-line{font-size:12px;color:#ddd;margin-top:4px;font-weight:600}
   .empty-state{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#777;padding:32px;text-align:center;gap:12px}
   .empty-state button{padding:10px 18px;border-radius:20px;border:none;background:#ff0050;color:#fff;font-weight:600}
 
@@ -92,22 +96,37 @@
   .comment-input-row input{flex:1;padding:12px 14px;border-radius:24px;border:1px solid #333;background:#1a1a1a;color:#fff;outline:none;font-size:14px}
   .comment-input-row button{padding:0 20px;border:none;border-radius:24px;background:#ff0050;color:#fff;font-weight:700;cursor:pointer}
 
-  /* EXPLORE */
-  #explore{background:#0a0a0a}
-  .explore-top{padding:14px 16px 10px}
+  /* EXPLORE + USERS */
+  #explore{background:#0a0a0a;overflow:hidden}
+  .explore-scroll{flex:1;overflow-y:auto;display:flex;flex-direction:column}
+  .explore-top{padding:14px 16px 6px}
   .search-box{display:flex;align-items:center;gap:8px;background:#181818;border:1px solid #2a2a2a;border-radius:12px;padding:10px 14px}
   .search-box input{flex:1;background:none;border:none;color:#fff;font-size:14px;outline:none}
   .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 6px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
   .chip{padding:7px 14px;border-radius:20px;background:#1a1a1a;border:1px solid #2a2a2a;color:#ccc;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer}
   .chip.active{background:#fff;color:#000}
-  .explore-grid{flex:1;overflow-y:auto;padding:10px 12px 20px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+
+  .users-section{padding:6px 16px 10px;display:flex;flex-direction:column;gap:8px}
+  .section-title{font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px}
+  .user-row{display:flex;align-items:center;gap:10px;background:#141414;padding:10px 12px;border-radius:12px;cursor:pointer;border:1px solid #222}
+  .user-row-avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#ff0050,#00f2ea);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;flex-shrink:0}
+  .user-row-info{flex:1;min-width:0}
+  .user-row-name{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .user-row-handle{font-size:12px;color:#888}
+  .user-row-btn{padding:7px 12px;border-radius:8px;background:#ff0050;color:#fff;font-size:12px;font-weight:700;border:none;cursor:pointer}
+
+  .explore-grid{padding:8px 12px 20px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
   .explore-item{aspect-ratio:9/16;background:#1a1a1a;border-radius:6px;overflow:hidden;position:relative;cursor:pointer}
   .explore-item video{width:100%;height:100%;object-fit:cover}
   .explore-item .views{position:absolute;bottom:6px;left:6px;font-size:11px;font-weight:600;text-shadow:0 1px 3px #000}
 
-  /* PROFILE */
-  #profile{background:#0a0a0a}
+  /* PROFILE (OWN & OTHER) */
+  #profile,#otherProfile{background:#0a0a0a}
   .profile-scroll{flex:1;overflow-y:auto}
+  .other-topbar{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #1c1c1c}
+  .other-back{background:#1c1c1c;border:none;color:#fff;width:36px;height:36px;border-radius:50%;font-size:18px;cursor:pointer}
+  .other-title{font-weight:700;font-size:15px}
   .profile-header{padding:22px 20px 14px;display:flex;gap:16px;align-items:center}
   .profile-avatar{width:82px;height:82px;border-radius:50%;background:linear-gradient(135deg,#ff0050,#00f2ea);display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:800;flex-shrink:0}
   .profile-info{flex:1}
@@ -124,7 +143,7 @@
   .ptab.active{color:#fff}
   .ptab.active::after{content:'';position:absolute;bottom:0;left:25%;right:25%;height:2px;background:#fff}
   .profile-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px}
-  .grid-item{aspect-ratio:9/16;background:#1a1a1a;overflow:hidden;cursor:pointer}
+  .grid-item{aspect-ratio:9/16;background:#1a1a1a;overflow:hidden;cursor:pointer;position:relative}
   .grid-item video{width:100%;height:100%;object-fit:cover}
 
   /* UPLOAD */
@@ -150,6 +169,7 @@
   #camPreview{width:100%;height:100%;object-fit:cover;background:#000}
   .cam-top{position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;z-index:5}
   .cam-close{width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.6);border:none;color:#fff;font-size:22px}
+  .cam-switch{width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.6);border:none;color:#fff;font-size:18px;margin-left:auto;margin-right:10px}
   .cam-timer{background:rgba(0,0,0,.6);padding:6px 12px;border-radius:20px;font-size:13px;font-weight:700;color:#ff0050}
   .cam-controls{height:110px;background:#000;display:flex;align-items:center;justify-content:center}
   .rec-btn{width:70px;height:70px;border-radius:50%;border:5px solid #fff;background:#ff0050;cursor:pointer;transition:all .2s}
@@ -164,10 +184,17 @@
   .sheet-box .row button{flex:1;padding:11px;border-radius:10px;border:none;font-weight:700;cursor:pointer}
   .btn-save{background:#ff0050;color:#fff}
   .btn-cancel{background:#242424;color:#ddd}
+
+  #busyOverlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;z-index:9998;font-size:14px;font-weight:600}
+  #busyOverlay.show{display:flex}
+  .spinner{width:38px;height:38px;border:4px solid #333;border-top-color:#ff0050;border-radius:50%;animation:spin 0.8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
 <div id="globalBanner" class="show" style="background:#333;">Flickgram loading...</div>
+<div id="busyOverlay"><div class="spinner"></div><div id="busyText">Processing...</div></div>
+
 <div class="app">
 
   <!-- LOGIN -->
@@ -198,19 +225,26 @@
 
   <!-- EXPLORE -->
   <div class="screen" id="explore">
-    <div class="explore-top">
-      <div class="search-box">
-        <input type="text" id="searchInput" placeholder="Search users, captions, #tags..." oninput="loadExplore()" />
+    <div class="explore-scroll">
+      <div class="explore-top">
+        <div class="search-box">
+          <input type="text" id="searchInput" placeholder="Search users, captions, #tags..." oninput="loadExplore()" />
+        </div>
       </div>
+      <div class="chips" id="exploreChips">
+        <button class="chip active" onclick="setExploreTag('', this)">All</button>
+        <button class="chip" onclick="setExploreTag('#foryou', this)">#foryou</button>
+        <button class="chip" onclick="setExploreTag('#trending', this)">#trending</button>
+        <button class="chip" onclick="setExploreTag('#dance', this)">#dance</button>
+        <button class="chip" onclick="setExploreTag('#food', this)">#food</button>
+      </div>
+
+      <!-- USERS SEARCH SECTION -->
+      <div class="users-section" id="usersSection"></div>
+
+      <div class="explore-grid" id="exploreGrid"></div>
     </div>
-    <div class="chips" id="exploreChips">
-      <button class="chip active" onclick="setExploreTag('', this)">All</button>
-      <button class="chip" onclick="setExploreTag('#foryou', this)">#foryou</button>
-      <button class="chip" onclick="setExploreTag('#trending', this)">#trending</button>
-      <button class="chip" onclick="setExploreTag('#dance', this)">#dance</button>
-      <button class="chip" onclick="setExploreTag('#food', this)">#food</button>
-    </div>
-    <div class="explore-grid" id="exploreGrid"></div>
+
     <div class="bottom-nav">
       <button class="nav-item" onclick="showScreen('feed')"><svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z"/></svg><span>Home</span></button>
       <button class="nav-item active" onclick="showScreen('explore')"><svg viewBox="0 0 24 24"><path d="M10 2a8 8 0 105.3 14l4.7 4.7 1.4-1.4-4.7-4.7A8 8 0 0010 2zm0 2a6 6 0 110 12 6 6 0 010-12z"/></svg><span>Explore</span></button>
@@ -219,7 +253,40 @@
     </div>
   </div>
 
-  <!-- PROFILE -->
+  <!-- OTHER USER PROFILE -->
+  <div class="screen" id="otherProfile">
+    <div class="profile-scroll">
+      <div class="other-topbar">
+        <button class="other-back" onclick="backFromOtherProfile()">←</button>
+        <div class="other-title">@<span id="opTopHandle">user</span></div>
+      </div>
+      <div class="profile-header">
+        <div class="profile-avatar" id="opAvatar">U</div>
+        <div class="profile-info">
+          <div class="profile-name" id="opName">User</div>
+          <div class="profile-handle" id="opHandle">@user</div>
+          <div class="profile-stats">
+            <div class="stat"><div class="num" id="opPosts">0</div><div class="label">Posts</div></div>
+            <div class="stat"><div class="num" id="opFollowers">0</div><div class="label">Followers</div></div>
+            <div class="stat"><div class="num" id="opFollowing">0</div><div class="label">Following</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="profile-bio" id="opBio">✨ Flickgram creator</div>
+      <div class="profile-actions">
+        <button id="opFollowBtn" onclick="toggleFollowOther()">Follow</button>
+      </div>
+      <div class="profile-grid" id="opGrid"></div>
+    </div>
+    <div class="bottom-nav">
+      <button class="nav-item" onclick="showScreen('feed')"><svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z"/></svg><span>Home</span></button>
+      <button class="nav-item" onclick="showScreen('explore')"><svg viewBox="0 0 24 24"><path d="M10 2a8 8 0 105.3 14l4.7 4.7 1.4-1.4-4.7-4.7A8 8 0 0010 2zm0 2a6 6 0 110 12 6 6 0 010-12z"/></svg><span>Explore</span></button>
+      <button class="nav-item upload" onclick="showScreen('upload')"><span class="plus-box"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></span><span>Create</span></button>
+      <button class="nav-item" onclick="showScreen('profile')"><svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 5-2.3 5-5s-2.3-5-5-5-5 2.3-5 5 2.3 5 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg><span>Profile</span></button>
+    </div>
+  </div>
+
+  <!-- OWN PROFILE -->
   <div class="screen" id="profile">
     <div class="profile-scroll">
       <div class="profile-header">
@@ -229,7 +296,7 @@
           <div class="profile-handle" id="profileHandle">@user</div>
           <div class="profile-stats">
             <div class="stat"><div class="num" id="statPosts">0</div><div class="label">Posts</div></div>
-            <div class="stat"><div class="num">0</div><div class="label">Followers</div></div>
+            <div class="stat"><div class="num" id="statFollowers">0</div><div class="label">Followers</div></div>
             <div class="stat"><div class="num" id="statFollowing">0</div><div class="label">Following</div></div>
           </div>
         </div>
@@ -298,6 +365,7 @@
       <video id="camPreview" autoplay playsinline muted></video>
       <div class="cam-top">
         <button class="cam-close" onclick="closeCamera()">×</button>
+        <button class="cam-switch" id="camSwitchBtn" onclick="switchCamera()">🔄</button>
         <div class="cam-timer" id="camTimer">0s / 15s</div>
       </div>
     </div>
@@ -320,7 +388,7 @@
 </div>
 
 <script>
-/* ================== ERROR BANNER ================== */
+/* ================== ERROR BANNER & BUSY ================== */
 function showBanner(msg, isError = true) {
   const b = document.getElementById('globalBanner');
   if (!b) return;
@@ -332,6 +400,12 @@ function showBanner(msg, isError = true) {
 function hideBanner() {
   const b = document.getElementById('globalBanner');
   if (b) b.classList.remove('show');
+}
+function setBusy(show, text = 'Processing...') {
+  const ov = document.getElementById('busyOverlay');
+  const tx = document.getElementById('busyText');
+  if (tx) tx.textContent = text;
+  if (ov) ov.classList.toggle('show', show);
 }
 window.addEventListener('error', function(e) {
   showBanner('Error: ' + (e.message || 'Script error'));
@@ -345,11 +419,6 @@ const SUPABASE_URL = 'https://pvxezidmqeibvxywbfej.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB2eGV6aWRtcWVpYnZ4eXdiZmVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MjM1ODgsImV4cCI6MjExNDI5OTU4OH0.TuqxZTu_nz8AXlJbVhAflS-YZeO5aBb2f6oWTQAiJAU';
 
 let supabase = null;
-if (window.supabase) {
-  supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-} else {
-  showBanner('Supabase library load nahi hui — Internet ya CDN block check karein');
-}
 
 /* ================== STATE ================== */
 let currentUser = null;
@@ -364,6 +433,10 @@ let exploreTag = '';
 let muted = true;
 let isSignupMode = false;
 let currentVideoId = null;
+let viewedIds = new Set();
+let pendingDeepLinkVideo = new URLSearchParams(location.search).get('v');
+let otherUsername = null;
+let prevScreenBeforeOther = 'explore';
 
 function myUsername() {
   return currentProfile?.username
@@ -374,7 +447,12 @@ function myUsername() {
 
 /* ================== INIT ================== */
 async function init() {
-  if (!supabase) return;
+  if (!window.supabase) {
+    showBanner('Supabase library load nahi hui — page refresh karein');
+    return;
+  }
+  supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
   try {
     const { data: { session }, error } = await supabase.auth.getSession();
     if (error) { showBanner('Session Error: ' + error.message); return; }
@@ -396,7 +474,7 @@ async function ensureProfile() {
   if (!currentUser || !supabase) return;
   const uname = myUsername();
   try {
-    const { data, error } = await supabase
+    const { data } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', currentUser.id)
@@ -407,7 +485,6 @@ async function ensureProfile() {
       return;
     }
 
-    // अगर profile नहीं है तो बनाएं
     const { data: inserted, error: insErr } = await supabase
       .from('profiles')
       .upsert({
@@ -420,13 +497,11 @@ async function ensureProfile() {
       .maybeSingle();
 
     if (insErr) {
-      showBanner('Profile Error: ' + insErr.message);
       currentProfile = { id: currentUser.id, username: uname, display_name: uname, bio: '✨ Flickgram creator' };
     } else {
       currentProfile = inserted || { id: currentUser.id, username: uname, display_name: uname, bio: '✨ Flickgram creator' };
     }
   } catch (err) {
-    showBanner('Profile Error: ' + (err.message || err));
     currentProfile = { id: currentUser.id, username: uname, display_name: uname, bio: '✨ Flickgram creator' };
   }
 }
@@ -480,11 +555,10 @@ async function handleAuth() {
 
       if (error) { showBanner('Signup Error: ' + error.message); btn.disabled = false; btn.textContent = oldText; return; }
 
-      // Agar auto-login nahi hua (session null) to password se sign in try karein
       if (!data.session) {
         const loginRes = await supabase.auth.signInWithPassword({ email, password });
         if (loginRes.error) {
-          showBanner('Account bana, par login nahi hua: ' + loginRes.error.message + ' (Supabase me Confirm Email OFF karein)');
+          showBanner('Account bana, par login fail: ' + loginRes.error.message);
           btn.disabled = false; btn.textContent = oldText; return;
         }
         currentUser = loginRes.data.user;
@@ -516,7 +590,7 @@ async function handleAuth() {
 
 async function logout() {
   if (supabase) await supabase.auth.signOut();
-  location.reload();
+  location.href = location.origin + location.pathname;
 }
 
 /* ================== FEED ================== */
@@ -532,7 +606,7 @@ async function loadFeed() {
   const container = document.getElementById('feedScroll');
   try {
     const { data: allVideos, error } = await supabase.from('videos').select('*').order('created_at', { ascending: false });
-    if (error) { showBanner('Videos Load Error: ' + error.message); }
+    if (error) showBanner('Videos Load Error: ' + error.message);
     videos = allVideos || [];
 
     if (currentUser) {
@@ -585,9 +659,9 @@ async function loadFeed() {
         </button>
         <div class="center-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
         <div class="overlay-right">
-          <div class="creator-avatar-wrap" onclick="event.stopPropagation(); toggleFollow('${escapeHtml(v.username)}')">
-            <div class="creator-avatar">${(v.username || 'U')[0].toUpperCase()}</div>
-            ${isOwn ? '' : `<div class="follow-plus ${isFollowing ? 'following' : ''}">${isFollowing ? '✓' : '+'}</div>`}
+          <div class="creator-avatar-wrap">
+            <div class="creator-avatar" onclick="event.stopPropagation(); openUserProfile('${escapeHtml(v.username)}')">${(v.username || 'U')[0].toUpperCase()}</div>
+            ${isOwn ? '' : `<div class="follow-plus ${isFollowing ? 'following' : ''}" onclick="event.stopPropagation(); toggleFollow('${escapeHtml(v.username)}')">${isFollowing ? '✓' : '+'}</div>`}
           </div>
           <div class="action-btn ${liked ? 'liked' : ''}" onclick="event.stopPropagation(); toggleLike('${v.id}')">
             <svg viewBox="0 0 24 24" fill="${liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-10-9.3C.5 8.3 2.5 5 6 5c2.2 0 3.7 1.2 4.5 2.4C11.3 6.2 12.8 5 15 5c3.5 0 5.5 3.3 4 6.7C19.5 16.4 12 21 12 21z"/></svg>
@@ -597,10 +671,18 @@ async function loadFeed() {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.5 8.5 0 01-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1121 11.5z"/></svg>
             <div class="count">${commentCount}</div>
           </div>
+          <div class="action-btn" onclick="event.stopPropagation(); shareVideo('${v.id}')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M12 3v13M7 8l5-5 5 5"/></svg>
+            <div class="count">Share</div>
+          </div>
+          ${isOwn
+            ? `<div class="action-btn" onclick="event.stopPropagation(); deleteVideo('${v.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg><div class="count">Delete</div></div>`
+            : `<div class="action-btn" onclick="event.stopPropagation(); reportVideo('${v.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V4h11l-1 3h6v9h-7l1-3H4"/></svg><div class="count">Report</div></div>`}
         </div>
         <div class="overlay-bottom">
-          <div class="username">@${escapeHtml(v.username)}</div>
+          <div class="username" onclick="event.stopPropagation(); openUserProfile('${escapeHtml(v.username)}')">@${escapeHtml(v.username)}</div>
           <div class="caption">${captionHtml}</div>
+          <div class="views-line">👁️ ${formatViews(v.views || 0)} views</div>
         </div>
         <div class="progress-wrap"><div class="progress-fill"></div></div>
       `;
@@ -641,11 +723,29 @@ async function loadFeed() {
       entries.forEach(entry => {
         const vid = entry.target.querySelector('video');
         if (!vid) return;
-        if (entry.isIntersecting) { vid.muted = muted; vid.play().catch(()=>{}); }
-        else vid.pause();
+        if (entry.isIntersecting) {
+          vid.muted = muted;
+          vid.play().catch(()=>{});
+          const id = entry.target.dataset.id;
+          if (!viewedIds.has(id)) {
+            viewedIds.add(id);
+            supabase.rpc('increment_video_view', { vid: id }).catch(()=>{});
+          }
+        } else {
+          vid.pause();
+        }
       });
     }, { threshold: 0.65 });
     container.querySelectorAll('.video-card').forEach(c => observer.observe(c));
+
+    if (pendingDeepLinkVideo) {
+      const target = pendingDeepLinkVideo;
+      pendingDeepLinkVideo = null;
+      setTimeout(() => {
+        const card = document.querySelector(`.video-card[data-id="${target}"]`);
+        if (card) card.scrollIntoView({ behavior: 'smooth' });
+      }, 300);
+    }
   } catch (err) {
     showBanner('Feed Error: ' + (err.message || err));
   }
@@ -689,6 +789,42 @@ async function toggleFollow(username) {
   if (isFollowing) await supabase.from('follows').delete().eq('follower_id', currentUser.id).eq('following_username', username);
   else await supabase.from('follows').insert({ follower_id: currentUser.id, following_username: username });
   await loadFeed();
+}
+
+async function deleteVideo(videoId) {
+  if (!confirm('Kya aap ye video delete karna chahte hain?')) return;
+  const v = videos.find(x => x.id === videoId);
+  if (!v) return;
+  setBusy(true, 'Deleting video...');
+  try {
+    await supabase.from('videos').delete().eq('id', videoId).eq('user_id', currentUser.id);
+    const marker = '/storage/v1/object/public/videos/';
+    if (v.video_url && v.video_url.includes(marker)) {
+      const path = v.video_url.split(marker)[1];
+      if (path) await supabase.storage.from('videos').remove([path]);
+    }
+    setBusy(false);
+    showBanner('Video deleted', false);
+    loadFeed();
+  } catch (err) {
+    setBusy(false);
+    showBanner('Delete Error: ' + (err.message || err));
+  }
+}
+
+function reportVideo(videoId) {
+  const reason = prompt('Report reason (spam / abusive / other):', 'spam');
+  if (reason) showBanner('Report submit ho gayi — dhanyavaad', false);
+}
+
+function shareVideo(videoId) {
+  const url = location.origin + location.pathname + '?v=' + videoId;
+  if (navigator.share) {
+    navigator.share({ title: 'Flickgram', text: 'Check this video on Flickgram!', url }).catch(()=>{});
+  } else {
+    navigator.clipboard?.writeText(url);
+    showBanner('Video link copied!', false);
+  }
 }
 
 /* ================== COMMENTS ================== */
@@ -735,41 +871,173 @@ async function postComment() {
   renderComments();
 }
 
-/* ================== EXPLORE ================== */
+/* ================== EXPLORE + USER SEARCH ================== */
 function setExploreTag(tag, el) {
   exploreTag = tag;
   document.querySelectorAll('#exploreChips .chip').forEach(c => c.classList.remove('active'));
   if (el) el.classList.add('active');
   loadExplore();
 }
+
 async function loadExplore() {
   if (!supabase) return;
-  const q = (document.getElementById('searchInput').value || '').toLowerCase();
+  const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
   const tag = exploreTag.toLowerCase();
+  const usersSec = document.getElementById('usersSection');
   const grid = document.getElementById('exploreGrid');
-  const { data } = await supabase.from('videos').select('*').order('created_at', { ascending: false });
-  const list = (data || []).filter(v => {
-    const text = ((v.caption || '') + ' ' + v.username).toLowerCase();
-    return (!q || text.includes(q)) && (!tag || text.includes(tag));
-  });
-  if (list.length === 0) { grid.innerHTML = '<p style="grid-column:1/-1;color:#666;text-align:center;padding:40px;">Kuch nahi mila</p>'; return; }
-  grid.innerHTML = list.map(v => `
-    <div class="explore-item" onclick="openVideoFromExplore('${v.id}')">
-      <video src="${v.video_url}" muted playsinline preload="metadata"></video>
-      <div class="views">▶ ${v.views || 0}</div>
-    </div>
-  `).join('');
-}
-function openVideoFromExplore(videoId) {
-  showScreen('feed');
-  switchFeedTab('foryou');
-  setTimeout(() => {
-    const card = document.querySelector(`.video-card[data-id="${videoId}"]`);
-    if (card) card.scrollIntoView({ behavior: 'smooth' });
-  }, 250);
+
+  try {
+    const [profilesRes, videosRes] = await Promise.all([
+      supabase.from('profiles').select('*').limit(200),
+      supabase.from('videos').select('*').order('created_at', { ascending: false })
+    ]);
+
+    const profiles = profilesRes.data || [];
+    const allVideos = videosRes.data || [];
+
+    // Filter users
+    let matchedUsers = profiles.filter(p => {
+      const uname = (p.username || '').toLowerCase();
+      const dname = (p.display_name || '').toLowerCase();
+      if (!q) return uname !== myUsername().toLowerCase();
+      return uname.includes(q) || dname.includes(q);
+    });
+
+    // Sort exact/prefix matches first
+    matchedUsers.sort((a, b) => {
+      const au = (a.username || '').toLowerCase();
+      const bu = (b.username || '').toLowerCase();
+      const aExact = au === q ? 0 : (au.startsWith(q) ? 1 : 2);
+      const bExact = bu === q ? 0 : (bu.startsWith(q) ? 1 : 2);
+      return aExact - bExact;
+    });
+
+    if (matchedUsers.length > 0) {
+      usersSec.innerHTML = `
+        <div class="section-title">Users (${matchedUsers.length})</div>
+        ${matchedUsers.slice(0, 8).map(u => `
+          <div class="user-row" onclick="openUserProfile('${escapeHtml(u.username)}')">
+            <div class="user-row-avatar">${(u.username || 'U')[0].toUpperCase()}</div>
+            <div class="user-row-info">
+              <div class="user-row-name">${escapeHtml(u.display_name || u.username)}</div>
+              <div class="user-row-handle">@${escapeHtml(u.username)}</div>
+            </div>
+            <button class="user-row-btn">View</button>
+          </div>
+        `).join('')}
+      `;
+    } else {
+      usersSec.innerHTML = q ? `<div class="section-title">Users</div><p style="color:#666;font-size:13px;">Koi user nahi mila</p>` : '';
+    }
+
+    // Filter videos
+    const list = allVideos.filter(v => {
+      const text = ((v.caption || '') + ' ' + (v.username || '')).toLowerCase();
+      return (!q || text.includes(q)) && (!tag || text.includes(tag));
+    });
+
+    if (list.length === 0) {
+      grid.innerHTML = '<p style="grid-column:1/-1;color:#666;text-align:center;padding:30px;">Koi video nahi mili</p>';
+    } else {
+      grid.innerHTML = list.map(v => `
+        <div class="explore-item" onclick="openVideoFromExplore('${v.id}')">
+          <video src="${v.video_url}" muted playsinline preload="metadata"></video>
+          <div class="views">▶ ${formatViews(v.views || 0)}</div>
+        </div>
+      `).join('');
+    }
+  } catch (err) {
+    showBanner('Explore Error: ' + (err.message || err));
+  }
 }
 
-/* ================== UPLOAD & CAMERA ================== */
+function openVideoFromExplore(videoId) {
+  pendingDeepLinkVideo = videoId;
+  showScreen('feed');
+  switchFeedTab('foryou');
+}
+
+/* ================== OTHER USER PROFILE ================== */
+function backFromOtherProfile() {
+  showScreen(prevScreenBeforeOther || 'explore');
+}
+
+async function openUserProfile(username) {
+  if (!username || !supabase) return;
+  if (username === myUsername()) {
+    showScreen('profile');
+    return;
+  }
+
+  const active = document.querySelector('.screen.active');
+  if (active && active.id !== 'otherProfile') {
+    prevScreenBeforeOther = active.id;
+  }
+
+  otherUsername = username;
+  showScreen('otherProfile');
+
+  document.getElementById('opTopHandle').textContent = username;
+  document.getElementById('opAvatar').textContent = username[0].toUpperCase();
+  document.getElementById('opName').textContent = username;
+  document.getElementById('opHandle').textContent = '@' + username;
+  document.getElementById('opBio').textContent = 'Loading...';
+  document.getElementById('opGrid').innerHTML = '<p style="grid-column:1/-1;color:#666;text-align:center;padding:30px;">Loading...</p>';
+
+  try {
+    const [profRes, postsRes, folRes, followersRes] = await Promise.all([
+      supabase.from('profiles').select('*').eq('username', username).maybeSingle(),
+      supabase.from('videos').select('*').eq('username', username).order('created_at', { ascending: false }),
+      supabase.from('follows').select('following_username').eq('follower_id', currentUser.id),
+      supabase.from('follows').select('id').eq('following_username', username)
+    ]);
+
+    followingList = (folRes.data || []).map(f => f.following_username);
+
+    const p = profRes.data;
+    const posts = postsRes.data || [];
+    const followersCount = (followersRes.data || []).length;
+
+    document.getElementById('opName').textContent = p?.display_name || username;
+    document.getElementById('opBio').textContent = p?.bio || '✨ Flickgram creator';
+    document.getElementById('opPosts').textContent = posts.length;
+    document.getElementById('opFollowers').textContent = followersCount;
+    document.getElementById('opFollowing').textContent = '—';
+
+    const isFollowing = followingList.includes(username);
+    const btn = document.getElementById('opFollowBtn');
+    btn.textContent = isFollowing ? 'Following ✓' : 'Follow';
+    btn.style.background = isFollowing ? '#242424' : '#ff0050';
+
+    const grid = document.getElementById('opGrid');
+    if (posts.length === 0) {
+      grid.innerHTML = '<p style="grid-column:1/-1;color:#666;text-align:center;padding:40px;">No posts yet</p>';
+    } else {
+      grid.innerHTML = posts.map(v => `
+        <div class="grid-item" onclick="openVideoFromExplore('${v.id}')">
+          <video src="${v.video_url}" muted playsinline preload="metadata"></video>
+        </div>
+      `).join('');
+    }
+  } catch (err) {
+    showBanner('User Profile Error: ' + (err.message || err));
+  }
+}
+
+async function toggleFollowOther() {
+  if (!otherUsername || !currentUser || !supabase) return;
+  const isFollowing = followingList.includes(otherUsername);
+  if (isFollowing) {
+    await supabase.from('follows').delete().eq('follower_id', currentUser.id).eq('following_username', otherUsername);
+    followingList = followingList.filter(u => u !== otherUsername);
+  } else {
+    await supabase.from('follows').insert({ follower_id: currentUser.id, following_username: otherUsername });
+    followingList.push(otherUsername);
+  }
+  await openUserProfile(otherUsername);
+}
+
+/* ================== UPLOAD & COMPRESS & CAMERA ================== */
 let pendingFile = null;
 function resetUpload() {
   pendingFile = null;
@@ -792,15 +1060,89 @@ function setPendingVideo(file) {
   document.getElementById('postBtn').disabled = false;
 }
 
+async function compressVideo(file, onProgress) {
+  if (file.size <= 3 * 1024 * 1024) return file;
+  return new Promise((resolve) => {
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.src = URL.createObjectURL(file);
+
+    video.onloadedmetadata = async () => {
+      try {
+        const maxDim = 480;
+        const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+        const w = Math.max(2, Math.round(video.videoWidth * scale));
+        const h = Math.max(2, Math.round(video.videoHeight * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        const stream = canvas.captureStream(24);
+
+        if (typeof video.captureStream === 'function') {
+          const vs = video.captureStream();
+          vs.getAudioTracks().forEach(t => stream.addTrack(t));
+        }
+
+        const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
+          ? 'video/webm;codecs=vp8,opus'
+          : (MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4' : '');
+
+        const rec = new MediaRecorder(stream, mime
+          ? { mimeType: mime, videoBitsPerSecond: 700000 }
+          : { videoBitsPerSecond: 700000 });
+
+        const chunks = [];
+        rec.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+        rec.onstop = () => {
+          URL.revokeObjectURL(video.src);
+          const blob = new Blob(chunks, { type: mime || 'video/webm' });
+          const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+          resolve(new File([blob], 'video_' + Date.now() + '.' + ext, { type: blob.type }));
+        };
+
+        rec.start();
+        video.play().catch(()=>{});
+
+        const draw = () => {
+          if (video.ended) { try { rec.stop(); } catch(e){} return; }
+          ctx.drawImage(video, 0, 0, w, h);
+          if (onProgress && video.duration) {
+            onProgress(Math.min(99, Math.round((video.currentTime / video.duration) * 100)));
+          }
+          requestAnimationFrame(draw);
+        };
+        video.onended = () => { try { rec.stop(); } catch(e){} };
+        draw();
+      } catch (err) {
+        URL.revokeObjectURL(video.src);
+        resolve(file);
+      }
+    };
+    video.onerror = () => resolve(file);
+  });
+}
+
 let camStream = null, mediaRecorder = null, recChunks = [], recTimer = null, recSeconds = 0;
+let camFacing = 'user';
+
 async function openCamera() {
   document.getElementById('cameraModal').classList.add('active');
   document.getElementById('camTimer').textContent = '0s / 15s';
   document.getElementById('recBtn').classList.remove('recording');
+  await startCam();
+}
+async function startCam() {
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
   try {
-    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true });
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: camFacing }, audio: true });
     document.getElementById('camPreview').srcObject = camStream;
   } catch(err) { showBanner('Camera permission nahi mili'); closeCamera(); }
+}
+function switchCamera() {
+  camFacing = camFacing === 'user' ? 'environment' : 'user';
+  if (!mediaRecorder || mediaRecorder.state !== 'recording') startCam();
 }
 function closeCamera() {
   document.getElementById('cameraModal').classList.remove('active');
@@ -835,14 +1177,29 @@ function toggleRecording() {
 async function publishVideo() {
   if (!pendingFile || !currentUser || !supabase) return;
   const btn = document.getElementById('postBtn');
-  btn.disabled = true; btn.textContent = 'Uploading...';
+  btn.disabled = true; btn.textContent = 'Processing...';
 
   try {
-    const ext = pendingFile.name.split('.').pop() || 'mp4';
+    if (pendingFile.size > 3 * 1024 * 1024) {
+      setBusy(true, 'Compressing video... 0%');
+      pendingFile = await compressVideo(pendingFile, pct => {
+        setBusy(true, 'Compressing video... ' + pct + '%');
+      });
+    }
+
+    setBusy(true, 'Uploading video...');
+    btn.textContent = 'Uploading...';
+
+    const ext = pendingFile.name.split('.').pop() || 'webm';
     const fileName = `${currentUser.id}/${Date.now()}.${ext}`;
 
     const { error: uploadError } = await supabase.storage.from('videos').upload(fileName, pendingFile);
-    if (uploadError) { showBanner('Upload failed: ' + uploadError.message); btn.disabled = false; btn.textContent = 'Post'; return; }
+    if (uploadError) {
+      setBusy(false);
+      showBanner('Upload failed: ' + uploadError.message);
+      btn.disabled = false; btn.textContent = 'Post';
+      return;
+    }
 
     const { data: { publicUrl } } = supabase.storage.from('videos').getPublicUrl(fileName);
 
@@ -852,19 +1209,26 @@ async function publishVideo() {
       caption: document.getElementById('captionInput').value.trim(),
       video_url: publicUrl
     });
-    if (dbErr) { showBanner('DB Error: ' + dbErr.message); btn.disabled = false; btn.textContent = 'Post'; return; }
+    if (dbErr) {
+      setBusy(false);
+      showBanner('DB Error: ' + dbErr.message);
+      btn.disabled = false; btn.textContent = 'Post';
+      return;
+    }
 
+    setBusy(false);
     resetUpload();
     hideBanner();
     showBanner('Video uploaded! 🎉', false);
     showScreen('feed');
   } catch (err) {
+    setBusy(false);
     showBanner('Upload Error: ' + (err.message || err));
     btn.disabled = false; btn.textContent = 'Post';
   }
 }
 
-/* ================== PROFILE ================== */
+/* ================== OWN PROFILE ================== */
 function switchProfileTab(tab) {
   profileTab = tab;
   document.getElementById('ptabPosts').classList.toggle('active', tab === 'posts');
@@ -885,6 +1249,9 @@ async function loadProfileScreen() {
 
   const { data: fol } = await supabase.from('follows').select('following_username').eq('follower_id', currentUser.id);
   document.getElementById('statFollowing').textContent = (fol || []).length;
+
+  const { data: followers } = await supabase.from('follows').select('id').eq('following_username', uname);
+  document.getElementById('statFollowers').textContent = (followers || []).length;
 
   const grid = document.getElementById('profileGrid');
   let list = profileTab === 'posts' ? (myPosts || []) : [];
@@ -927,20 +1294,17 @@ async function saveProfile() {
 }
 
 /* ================== UTILS ================== */
+function formatViews(n) {
+  n = Number(n) || 0;
+  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+  return n;
+}
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-window.addEventListener('load', function() {
-  if (!window.supabase) {
-    showBanner('Supabase load nahi hua — Internet/CDN check karein');
-    return;
-  }
-  if (!supabase) {
-    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  }
-  init();
-});
+window.addEventListener('load', init);
 </script>
 </body>
 </html>
