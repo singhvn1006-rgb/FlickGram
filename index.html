@@ -6,12 +6,21 @@
 <meta name="theme-color" content="#000000" />
 <title>Flickgram</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  if (!window.supabase) {
+    document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');
+  }
+</script>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
   .app{position:relative;height:100dvh;width:100vw;max-width:480px;margin:0 auto;background:#000;overflow:hidden}
   .screen{position:absolute;inset:0;display:none;flex-direction:column;height:100%}
   .screen.active{display:flex}
+
+  /* GLOBAL BANNER */
+  #globalBanner{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#b91c1c;color:#fff;padding:10px 14px;font-size:12px;text-align:center;z-index:9999;display:none;word-break:break-word;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+  #globalBanner.show{display:block}
 
   /* LOGIN */
   #login{justify-content:center;align-items:center;padding:24px;background:linear-gradient(160deg,#0a0a0a,#1a1a2e);overflow-y:auto}
@@ -20,6 +29,7 @@
   #login input{width:100%;max-width:320px;padding:13px 15px;border-radius:12px;border:1px solid #333;background:#111;color:#fff;font-size:15px;margin-bottom:10px;outline:none}
   #login input:focus{border-color:#ff0050}
   #login button{width:100%;max-width:320px;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#ff0050,#ff2e63);color:#fff;font-size:16px;font-weight:700;cursor:pointer;margin-top:4px}
+  #login button:disabled{opacity:.6}
   .auth-switch{margin-top:14px;color:#888;font-size:13px;text-align:center}
   .auth-switch span{color:#ff0050;font-weight:600;cursor:pointer}
 
@@ -159,6 +169,7 @@
 </style>
 </head>
 <body>
+<div id="globalBanner" class="show" style="background:#333;">Flickgram loading...</div>
 <div class="app">
 
   <!-- LOGIN -->
@@ -311,19 +322,36 @@
 </div>
 
 <script>
- const SUPABASE_URL = 'https://pvxezidmqeibvxywbfej.supabase.co';
+/* ================== ERROR BANNER ================== */
+function showBanner(msg, isError = true) {
+  const b = document.getElementById('globalBanner');
+  if (!b) return;
+  b.textContent = msg;
+  b.style.background = isError ? '#b91c1c' : '#065f46';
+  b.classList.add('show');
+  if (!isError) setTimeout(() => b.classList.remove('show'), 3000);
+}
+function hideBanner() {
+  const b = document.getElementById('globalBanner');
+  if (b) b.classList.remove('show');
+}
+window.addEventListener('error', function(e) {
+  showBanner('Error: ' + (e.message || 'Script error'));
+});
+window.addEventListener('unhandledrejection', function(e) {
+  showBanner('Error: ' + (e.reason?.message || e.reason));
+});
+
+/* ================== SUPABASE SETUP ================== */
+const SUPABASE_URL = 'https://pvxezidmqeibvxywbfej.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB2eGV6aWRtcWVpYnZ4eXdiZmVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MjM1ODgsImV4cCI6MjExNDI5OTU4OH0.TuqxZTu_nz8AXlJbVhAflS-YZeO5aBb2f6oWTQAiJAU';
 
-if (!window.supabase) {
-  alert("Supabase library load nahi hui! Internet ya CDN block ho sakta hai.");
+let supabase = null;
+if (window.supabase) {
+  supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+} else {
+  showBanner('Supabase library load nahi hui — Internet ya CDN block check karein');
 }
-const supabase = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-/* ================== SUPABASE SETUP ================== */
-/* नीचे दोनों लाइनों में अपनी URL और PUBLISHABLE KEY डालें */
-const SUPABASE_URL = 'https://pvxezidmqeibvxywbfej.supabase.co';
-const SUPABASE_ANON_KEY ='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB2eGV6aWRtcWVpYnZ4eXdiZmVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MjM1ODgsImV4cCI6MjExNDI5OTU4OH0.TuqxZTu_nz8AXlJbVhAflS-YZeO5aBb2f6oWTQAiJAU';
-
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 /* ================== STATE ================== */
 let currentUser = null;
@@ -339,22 +367,70 @@ let muted = true;
 let isSignupMode = false;
 let currentVideoId = null;
 
+function myUsername() {
+  return currentProfile?.username
+    || currentUser?.user_metadata?.username
+    || currentUser?.email?.split('@')[0]
+    || 'user';
+}
+
 /* ================== INIT ================== */
 async function init() {
-  const { data: { session } } = await supabase.auth.getSession();
-  if (session) {
-    currentUser = session.user;
-    await loadProfile();
-    showScreen('feed');
-  } else {
-    showScreen('login');
+  if (!supabase) return;
+  try {
+    const { data: { session }, error } = await supabase.auth.getSession();
+    if (error) { showBanner('Session Error: ' + error.message); return; }
+    if (session && session.user) {
+      currentUser = session.user;
+      await ensureProfile();
+      hideBanner();
+      showScreen('feed');
+    } else {
+      hideBanner();
+      showScreen('login');
+    }
+  } catch (err) {
+    showBanner('Init Error: ' + (err.message || err));
   }
 }
 
-async function loadProfile() {
-  if (!currentUser) return;
-  const { data, error } = await supabase.from('profiles').select('*').eq('id', currentUser.id).single();
-  if (!error) currentProfile = data;
+async function ensureProfile() {
+  if (!currentUser || !supabase) return;
+  const uname = myUsername();
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', currentUser.id)
+      .maybeSingle();
+
+    if (data) {
+      currentProfile = data;
+      return;
+    }
+
+    // अगर profile नहीं है तो बनाएं
+    const { data: inserted, error: insErr } = await supabase
+      .from('profiles')
+      .upsert({
+        id: currentUser.id,
+        username: uname,
+        display_name: uname,
+        bio: '✨ Flickgram creator'
+      })
+      .select('*')
+      .maybeSingle();
+
+    if (insErr) {
+      showBanner('Profile Error: ' + insErr.message);
+      currentProfile = { id: currentUser.id, username: uname, display_name: uname, bio: '✨ Flickgram creator' };
+    } else {
+      currentProfile = inserted || { id: currentUser.id, username: uname, display_name: uname, bio: '✨ Flickgram creator' };
+    }
+  } catch (err) {
+    showBanner('Profile Error: ' + (err.message || err));
+    currentProfile = { id: currentUser.id, username: uname, display_name: uname, bio: '✨ Flickgram creator' };
+  }
 }
 
 function showScreen(name) {
@@ -378,80 +454,70 @@ function toggleAuthMode() {
   document.getElementById('authSwitch').innerHTML = isSignupMode
     ? 'Already have an account? <span onclick="toggleAuthMode()">Login</span>'
     : 'New here? <span onclick="toggleAuthMode()">Create account</span>';
+  hideBanner();
 }
 
 async function handleAuth() {
+  if (!supabase) { showBanner('Supabase connect nahi hua'); return; }
+  const btn = document.getElementById('authBtn');
+  const email = document.getElementById('emailInput').value.trim();
+  const password = document.getElementById('passwordInput').value.trim();
+  const username = document.getElementById('usernameInput').value.trim().toLowerCase();
+
+  if (!email || !password) { showBanner('Email aur password dono bharein'); return; }
+
+  btn.disabled = true;
+  const oldText = btn.textContent;
+  btn.textContent = 'Please wait...';
+  hideBanner();
+
   try {
-    if (!window.supabase) {
-      alert('Supabase library load nahi hui. Internet check karein.');
-      return;
-    }
-
-    const email = document.getElementById('emailInput').value.trim();
-    const password = document.getElementById('passwordInput').value.trim();
-    const username = document.getElementById('usernameInput').value.trim().toLowerCase();
-
-    if (!email || !password) {
-      alert('Email aur password dono bharein');
-      return;
-    }
-
     if (isSignupMode) {
-      if (!username) {
-        alert('Username required');
-        return;
-      }
+      if (!username) { showBanner('Username likhein'); btn.disabled = false; btn.textContent = oldText; return; }
 
       const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
+        email, password,
         options: { data: { username } }
       });
 
-      if (error) {
-        alert('Signup Error: ' + error.message);
-        return;
+      if (error) { showBanner('Signup Error: ' + error.message); btn.disabled = false; btn.textContent = oldText; return; }
+
+      // Agar auto-login nahi hua (session null) to password se sign in try karein
+      if (!data.session) {
+        const loginRes = await supabase.auth.signInWithPassword({ email, password });
+        if (loginRes.error) {
+          showBanner('Account bana, par login nahi hua: ' + loginRes.error.message + ' (Supabase me Confirm Email OFF karein)');
+          btn.disabled = false; btn.textContent = oldText; return;
+        }
+        currentUser = loginRes.data.user;
+      } else {
+        currentUser = data.user;
       }
 
-      currentUser = data.user;
-      await loadProfile();
-
-      // अगर trigger से profile न बने तो खुद बना दो
-      if (!currentProfile && currentUser) {
-        await supabase.from('profiles').upsert({
-          id: currentUser.id,
-          username: username,
-          display_name: username,
-          bio: '✨ Flickgram creator'
-        });
-        await loadProfile();
-      }
-
+      await ensureProfile();
+      btn.disabled = false; btn.textContent = oldText;
+      hideBanner();
+      showBanner('Welcome to Flickgram! 🎉', false);
       showScreen('feed');
 
     } else {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password
-      });
-
-      if (error) {
-        alert('Login Error: ' + error.message);
-        return;
-      }
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) { showBanner('Login Error: ' + error.message); btn.disabled = false; btn.textContent = oldText; return; }
 
       currentUser = data.user;
-      await loadProfile();
+      await ensureProfile();
+      btn.disabled = false; btn.textContent = oldText;
+      hideBanner();
       showScreen('feed');
     }
-
   } catch (err) {
-    alert('Auth Error: ' + (err.message || err));
+    showBanner('Auth Error: ' + (err.message || err));
+    btn.disabled = false; btn.textContent = oldText;
   }
 }
 
 async function logout() {
-  await supabase.auth.signOut();
+  if (supabase) await supabase.auth.signOut();
   location.reload();
 }
 
@@ -464,126 +530,131 @@ function switchFeedTab(tab) {
 }
 
 async function loadFeed() {
+  if (!supabase) return;
   const container = document.getElementById('feedScroll');
-  const { data: allVideos } = await supabase.from('videos').select('*').order('created_at', { ascending: false });
-  videos = allVideos || [];
+  try {
+    const { data: allVideos, error } = await supabase.from('videos').select('*').order('created_at', { ascending: false });
+    if (error) { showBanner('Videos Load Error: ' + error.message); }
+    videos = allVideos || [];
 
-  if (currentUser) {
-    const { data: fol } = await supabase.from('follows').select('following_username').eq('follower_id', currentUser.id);
-    followingList = (fol || []).map(f => f.following_username);
+    if (currentUser) {
+      const { data: fol } = await supabase.from('follows').select('following_username').eq('follower_id', currentUser.id);
+      followingList = (fol || []).map(f => f.following_username);
+    }
+
+    let list = videos;
+    if (feedTab === 'following') list = videos.filter(v => followingList.includes(v.username));
+
+    if (list.length === 0) {
+      container.innerHTML = `<div class="empty-state"><div style="font-size:40px">🎬</div><div>Koi video nahi mili. Create (+) se pehli video upload karein!</div><button onclick="showScreen('upload')">Create Video</button></div>`;
+      return;
+    }
+
+    const videoIds = list.map(v => v.id);
+    const [likesRes, commentsRes] = await Promise.all([
+      supabase.from('likes').select('*').in('video_id', videoIds),
+      supabase.from('comments').select('*').in('video_id', videoIds)
+    ]);
+
+    likesMap = {}; commentsMap = {};
+    (likesRes.data || []).forEach(l => {
+      if (!likesMap[l.video_id]) likesMap[l.video_id] = [];
+      likesMap[l.video_id].push(l.user_id);
+    });
+    (commentsRes.data || []).forEach(c => {
+      if (!commentsMap[c.video_id]) commentsMap[c.video_id] = [];
+      commentsMap[c.video_id].push(c);
+    });
+
+    container.innerHTML = '';
+    list.forEach((v, idx) => {
+      const card = document.createElement('div');
+      card.className = 'video-card';
+      card.dataset.id = v.id;
+
+      const liked = (likesMap[v.id] || []).includes(currentUser?.id);
+      const likeCount = (likesMap[v.id] || []).length;
+      const commentCount = (commentsMap[v.id] || []).length;
+      const isFollowing = followingList.includes(v.username);
+      const isOwn = v.username === myUsername();
+      const captionHtml = escapeHtml(v.caption || '').replace(/(#[\w]+)/g, '<span class="tags">$1</span>');
+
+      card.innerHTML = `
+        <div class="video-fallback">Loading video…</div>
+        <video src="${v.video_url}" loop muted playsinline preload="${idx < 2 ? 'auto' : 'metadata'}"></video>
+        <button class="mute-btn" onclick="event.stopPropagation(); toggleMute()">
+          <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3z"/></svg>
+        </button>
+        <div class="center-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
+        <div class="overlay-right">
+          <div class="creator-avatar-wrap" onclick="event.stopPropagation(); toggleFollow('${escapeHtml(v.username)}')">
+            <div class="creator-avatar">${(v.username || 'U')[0].toUpperCase()}</div>
+            ${isOwn ? '' : `<div class="follow-plus ${isFollowing ? 'following' : ''}">${isFollowing ? '✓' : '+'}</div>`}
+          </div>
+          <div class="action-btn ${liked ? 'liked' : ''}" onclick="event.stopPropagation(); toggleLike('${v.id}')">
+            <svg viewBox="0 0 24 24" fill="${liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-10-9.3C.5 8.3 2.5 5 6 5c2.2 0 3.7 1.2 4.5 2.4C11.3 6.2 12.8 5 15 5c3.5 0 5.5 3.3 4 6.7C19.5 16.4 12 21 12 21z"/></svg>
+            <div class="count">${likeCount}</div>
+          </div>
+          <div class="action-btn" onclick="event.stopPropagation(); openComments('${v.id}')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.5 8.5 0 01-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1121 11.5z"/></svg>
+            <div class="count">${commentCount}</div>
+          </div>
+        </div>
+        <div class="overlay-bottom">
+          <div class="username">@${escapeHtml(v.username)}</div>
+          <div class="caption">${captionHtml}</div>
+        </div>
+        <div class="progress-wrap"><div class="progress-fill"></div></div>
+      `;
+
+      const vid = card.querySelector('video');
+      const fallback = card.querySelector('.video-fallback');
+      const fill = card.querySelector('.progress-fill');
+      const centerIcon = card.querySelector('.center-icon');
+
+      vid.muted = muted;
+      vid.addEventListener('loadeddata', () => { fallback.style.display = 'none'; });
+      vid.addEventListener('error', () => { fallback.textContent = 'Video load nahi hua'; });
+      vid.addEventListener('timeupdate', () => {
+        if (vid.duration) fill.style.width = ((vid.currentTime / vid.duration) * 100) + '%';
+      });
+
+      let lastTap = 0;
+      card.addEventListener('click', (e) => {
+        const now = Date.now();
+        if (now - lastTap < 280) {
+          doubleTapLike(v.id, e.clientX - card.getBoundingClientRect().left, e.clientY - card.getBoundingClientRect().top);
+          lastTap = 0;
+        } else {
+          lastTap = now;
+          setTimeout(() => {
+            if (lastTap === now) {
+              if (vid.paused) { vid.play().catch(()=>{}); centerIcon.classList.add('show'); setTimeout(()=>centerIcon.classList.remove('show'),450); }
+              else { vid.pause(); centerIcon.classList.add('show'); setTimeout(()=>centerIcon.classList.remove('show'),450); }
+            }
+          }, 290);
+        }
+      });
+
+      container.appendChild(card);
+    });
+
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        const vid = entry.target.querySelector('video');
+        if (!vid) return;
+        if (entry.isIntersecting) { vid.muted = muted; vid.play().catch(()=>{}); }
+        else vid.pause();
+      });
+    }, { threshold: 0.65 });
+    container.querySelectorAll('.video-card').forEach(c => observer.observe(c));
+  } catch (err) {
+    showBanner('Feed Error: ' + (err.message || err));
   }
-
-  let list = videos;
-  if (feedTab === 'following') list = videos.filter(v => followingList.includes(v.username));
-
-  if (list.length === 0) {
-    container.innerHTML = `<div class="empty-state"><div style="font-size:40px">🎬</div><div>Koi video nahi mili.</div><button onclick="switchFeedTab('foryou')">For You dekho</button></div>`;
-    return;
-  }
-
-  const videoIds = list.map(v => v.id);
-  const [likesRes, commentsRes] = await Promise.all([
-    supabase.from('likes').select('*').in('video_id', videoIds),
-    supabase.from('comments').select('*').in('video_id', videoIds)
-  ]);
-
-  likesMap = {}; commentsMap = {};
-  (likesRes.data || []).forEach(l => {
-    if (!likesMap[l.video_id]) likesMap[l.video_id] = [];
-    likesMap[l.video_id].push(l.user_id);
-  });
-  (commentsRes.data || []).forEach(c => {
-    if (!commentsMap[c.video_id]) commentsMap[c.video_id] = [];
-    commentsMap[c.video_id].push(c);
-  });
-
-  container.innerHTML = '';
-  list.forEach((v, idx) => {
-    const card = document.createElement('div');
-    card.className = 'video-card';
-    card.dataset.id = v.id;
-
-    const liked = (likesMap[v.id] || []).includes(currentUser?.id);
-    const likeCount = (likesMap[v.id] || []).length;
-    const commentCount = (commentsMap[v.id] || []).length;
-    const isFollowing = followingList.includes(v.username);
-    const isOwn = v.username === currentProfile?.username;
-    const captionHtml = escapeHtml(v.caption || '').replace(/(#[\w]+)/g, '<span class="tags">$1</span>');
-
-    card.innerHTML = `
-      <div class="video-fallback">Loading video…</div>
-      <video src="${v.video_url}" loop muted playsinline preload="${idx < 2 ? 'auto' : 'metadata'}"></video>
-      <button class="mute-btn" onclick="event.stopPropagation(); toggleMute(this)">
-        <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3z"/></svg>
-      </button>
-      <div class="center-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
-      <div class="overlay-right">
-        <div class="creator-avatar-wrap" onclick="event.stopPropagation(); toggleFollow('${escapeHtml(v.username)}')">
-          <div class="creator-avatar">${v.username[0].toUpperCase()}</div>
-          ${isOwn ? '' : `<div class="follow-plus ${isFollowing ? 'following' : ''}">${isFollowing ? '✓' : '+'}</div>`}
-        </div>
-        <div class="action-btn ${liked ? 'liked' : ''}" onclick="event.stopPropagation(); toggleLike('${v.id}')">
-          <svg viewBox="0 0 24 24" fill="${liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-10-9.3C.5 8.3 2.5 5 6 5c2.2 0 3.7 1.2 4.5 2.4C11.3 6.2 12.8 5 15 5c3.5 0 5.5 3.3 4 6.7C19.5 16.4 12 21 12 21z"/></svg>
-          <div class="count">${likeCount}</div>
-        </div>
-        <div class="action-btn" onclick="event.stopPropagation(); openComments('${v.id}')">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.5 8.5 0 01-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1121 11.5z"/></svg>
-          <div class="count">${commentCount}</div>
-        </div>
-      </div>
-      <div class="overlay-bottom">
-        <div class="username">@${escapeHtml(v.username)}</div>
-        <div class="caption">${captionHtml}</div>
-      </div>
-      <div class="progress-wrap"><div class="progress-fill"></div></div>
-    `;
-
-    const vid = card.querySelector('video');
-    const fallback = card.querySelector('.video-fallback');
-    const fill = card.querySelector('.progress-fill');
-    const centerIcon = card.querySelector('.center-icon');
-    const muteBtn = card.querySelector('.mute-btn');
-
-    vid.muted = muted;
-    vid.addEventListener('loadeddata', () => { fallback.style.display = 'none'; });
-    vid.addEventListener('error', () => { fallback.textContent = 'Video load nahi hua'; });
-    vid.addEventListener('timeupdate', () => {
-      if (vid.duration) fill.style.width = ((vid.currentTime / vid.duration) * 100) + '%';
-    });
-
-    let lastTap = 0;
-    card.addEventListener('click', (e) => {
-      const now = Date.now();
-      if (now - lastTap < 280) {
-        doubleTapLike(v.id, e.clientX - card.getBoundingClientRect().left, e.clientY - card.getBoundingClientRect().top);
-        lastTap = 0;
-      } else {
-        lastTap = now;
-        setTimeout(() => {
-          if (lastTap === now) {
-            if (vid.paused) { vid.play().catch(()=>{}); centerIcon.classList.add('show'); setTimeout(()=>centerIcon.classList.remove('show'),450); }
-            else { vid.pause(); centerIcon.classList.add('show'); setTimeout(()=>centerIcon.classList.remove('show'),450); }
-          }
-        }, 290);
-      }
-    });
-
-    container.appendChild(card);
-  });
-
-  const observer = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-      const vid = entry.target.querySelector('video');
-      if (!vid) return;
-      if (entry.isIntersecting) { vid.muted = muted; vid.play().catch(()=>{}); }
-      else vid.pause();
-    });
-  }, { threshold: 0.65 });
-  container.querySelectorAll('.video-card').forEach(c => observer.observe(c));
 }
 
 async function doubleTapLike(videoId, x, y) {
-  if (!currentUser) return;
+  if (!currentUser || !supabase) return;
   const already = (likesMap[videoId] || []).includes(currentUser.id);
   if (!already) {
     await supabase.from('likes').insert({ video_id: videoId, user_id: currentUser.id });
@@ -607,7 +678,7 @@ function toggleMute() {
 }
 
 async function toggleLike(videoId) {
-  if (!currentUser) return;
+  if (!currentUser || !supabase) return;
   const liked = (likesMap[videoId] || []).includes(currentUser.id);
   if (liked) await supabase.from('likes').delete().eq('video_id', videoId).eq('user_id', currentUser.id);
   else await supabase.from('likes').insert({ video_id: videoId, user_id: currentUser.id });
@@ -615,7 +686,7 @@ async function toggleLike(videoId) {
 }
 
 async function toggleFollow(username) {
-  if (!currentUser || username === currentProfile?.username) return;
+  if (!currentUser || !supabase || username === myUsername()) return;
   const isFollowing = followingList.includes(username);
   if (isFollowing) await supabase.from('follows').delete().eq('follower_id', currentUser.id).eq('following_username', username);
   else await supabase.from('follows').insert({ follower_id: currentUser.id, following_username: username });
@@ -653,13 +724,14 @@ function renderComments() {
 async function postComment() {
   const input = document.getElementById('commentInput');
   const text = input.value.trim();
-  if (!text || !currentVideoId || !currentUser) return;
-  await supabase.from('comments').insert({
+  if (!text || !currentVideoId || !currentUser || !supabase) return;
+  const { error } = await supabase.from('comments').insert({
     video_id: currentVideoId,
     user_id: currentUser.id,
-    username: currentProfile.username,
+    username: myUsername(),
     text
   });
+  if (error) { showBanner('Comment Error: ' + error.message); return; }
   input.value = '';
   await loadFeed();
   renderComments();
@@ -673,6 +745,7 @@ function setExploreTag(tag, el) {
   loadExplore();
 }
 async function loadExplore() {
+  if (!supabase) return;
   const q = (document.getElementById('searchInput').value || '').toLowerCase();
   const tag = exploreTag.toLowerCase();
   const grid = document.getElementById('exploreGrid');
@@ -729,7 +802,7 @@ async function openCamera() {
   try {
     camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: true });
     document.getElementById('camPreview').srcObject = camStream;
-  } catch(err) { alert('Camera permission नहीं मिली'); closeCamera(); }
+  } catch(err) { showBanner('Camera permission nahi mili'); closeCamera(); }
 }
 function closeCamera() {
   document.getElementById('cameraModal').classList.remove('active');
@@ -762,27 +835,35 @@ function toggleRecording() {
 }
 
 async function publishVideo() {
-  if (!pendingFile || !currentUser) return;
+  if (!pendingFile || !currentUser || !supabase) return;
   const btn = document.getElementById('postBtn');
   btn.disabled = true; btn.textContent = 'Uploading...';
 
-  const ext = pendingFile.name.split('.').pop() || 'mp4';
-  const fileName = `${currentUser.id}/${Date.now()}.${ext}`;
+  try {
+    const ext = pendingFile.name.split('.').pop() || 'mp4';
+    const fileName = `${currentUser.id}/${Date.now()}.${ext}`;
 
-  const { error: uploadError } = await supabase.storage.from('videos').upload(fileName, pendingFile);
-  if (uploadError) { alert('Upload failed: ' + uploadError.message); btn.disabled = false; btn.textContent = 'Post'; return; }
+    const { error: uploadError } = await supabase.storage.from('videos').upload(fileName, pendingFile);
+    if (uploadError) { showBanner('Upload failed: ' + uploadError.message); btn.disabled = false; btn.textContent = 'Post'; return; }
 
-  const { data: { publicUrl } } = supabase.storage.from('videos').getPublicUrl(fileName);
+    const { data: { publicUrl } } = supabase.storage.from('videos').getPublicUrl(fileName);
 
-  await supabase.from('videos').insert({
-    user_id: currentUser.id,
-    username: currentProfile.username,
-    caption: document.getElementById('captionInput').value.trim(),
-    video_url: publicUrl
-  });
+    const { error: dbErr } = await supabase.from('videos').insert({
+      user_id: currentUser.id,
+      username: myUsername(),
+      caption: document.getElementById('captionInput').value.trim(),
+      video_url: publicUrl
+    });
+    if (dbErr) { showBanner('DB Error: ' + dbErr.message); btn.disabled = false; btn.textContent = 'Post'; return; }
 
-  resetUpload();
-  showScreen('feed');
+    resetUpload();
+    hideBanner();
+    showBanner('Video uploaded! 🎉', false);
+    showScreen('feed');
+  } catch (err) {
+    showBanner('Upload Error: ' + (err.message || err));
+    btn.disabled = false; btn.textContent = 'Post';
+  }
 }
 
 /* ================== PROFILE ================== */
@@ -793,13 +874,15 @@ function switchProfileTab(tab) {
   loadProfileScreen();
 }
 async function loadProfileScreen() {
-  if (!currentUser || !currentProfile) return;
-  document.getElementById('profileAvatar').textContent = currentProfile.username[0].toUpperCase();
-  document.getElementById('profileName').textContent = currentProfile.display_name || currentProfile.username;
-  document.getElementById('profileHandle').textContent = '@' + currentProfile.username;
-  document.getElementById('profileBio').textContent = currentProfile.bio || '✨ Flickgram creator';
+  if (!currentUser || !supabase) return;
+  await ensureProfile();
+  const uname = myUsername();
+  document.getElementById('profileAvatar').textContent = uname[0].toUpperCase();
+  document.getElementById('profileName').textContent = currentProfile?.display_name || uname;
+  document.getElementById('profileHandle').textContent = '@' + uname;
+  document.getElementById('profileBio').textContent = currentProfile?.bio || '✨ Flickgram creator';
 
-  const { data: myPosts } = await supabase.from('videos').select('*').eq('username', currentProfile.username).order('created_at', { ascending: false });
+  const { data: myPosts } = await supabase.from('videos').select('*').eq('username', uname).order('created_at', { ascending: false });
   document.getElementById('statPosts').textContent = (myPosts || []).length;
 
   const { data: fol } = await supabase.from('follows').select('following_username').eq('follower_id', currentUser.id);
@@ -828,18 +911,19 @@ async function loadProfileScreen() {
 }
 
 function openEditProfile() {
-  document.getElementById('editName').value = currentProfile.display_name || currentProfile.username;
-  document.getElementById('editBio').value = currentProfile.bio || '';
+  document.getElementById('editName').value = currentProfile?.display_name || myUsername();
+  document.getElementById('editBio').value = currentProfile?.bio || '';
   document.getElementById('editProfileSheet').classList.add('active');
 }
 function closeEditProfile() { document.getElementById('editProfileSheet').classList.remove('active'); }
 async function saveProfile() {
-  if (!currentUser) return;
-  await supabase.from('profiles').update({
-    display_name: document.getElementById('editName').value.trim() || currentProfile.username,
+  if (!currentUser || !supabase) return;
+  const { error } = await supabase.from('profiles').update({
+    display_name: document.getElementById('editName').value.trim() || myUsername(),
     bio: document.getElementById('editBio').value.trim()
   }).eq('id', currentUser.id);
-  await loadProfile();
+  if (error) { showBanner('Save Error: ' + error.message); return; }
+  await ensureProfile();
   closeEditProfile();
   loadProfileScreen();
 }
