@@ -311,7 +311,13 @@
 </div>
 
 <script>
- window.onerror = function(msg){ alert("Error: " + msg); };
+ const SUPABASE_URL = 'https://pvxezidmqeibvxywbfej.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB2eGV6aWRtcWVpYnZ4eXdiZmVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MjM1ODgsImV4cCI6MjExNDI5OTU4OH0.TuqxZTu_nz8AXlJbVhAflS-YZeO5aBb2f6oWTQAiJAU';
+
+if (!window.supabase) {
+  alert("Supabase library load nahi hui! Internet ya CDN block ho sakta hai.");
+}
+const supabase = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 /* ================== SUPABASE SETUP ================== */
 /* नीचे दोनों लाइनों में अपनी URL और PUBLISHABLE KEY डालें */
 const SUPABASE_URL = 'https://pvxezidmqeibvxywbfej.supabase.co';
