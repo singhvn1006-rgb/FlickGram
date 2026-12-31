@@ -2,104 +2,266 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>Flickgram</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background:#000; color:#fff; overflow:hidden;
-    height:100dvh; width:100vw;
+  html, body {
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    background:#000;
+    color:#fff;
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
-  .app { position:relative; height:100dvh; width:100vw; max-width:480px; margin:0 auto; background:#000; overflow:hidden; }
-  .screen { position:absolute; inset:0; display:none; flex-direction:column; }
+  .app {
+    position:relative;
+    height:100dvh;
+    width:100vw;
+    max-width:480px;
+    margin:0 auto;
+    background:#000;
+    overflow:hidden;
+  }
+  .screen {
+    position:absolute;
+    inset:0;
+    display:none;
+    flex-direction:column;
+    height:100%;
+  }
   .screen.active { display:flex; }
 
-  #login { justify-content:center; align-items:center; padding:24px; background:linear-gradient(160deg,#0a0a0a,#1a1a2e); }
-  #login h1 { font-size:36px; margin-bottom:8px; background:linear-gradient(90deg,#ff0050,#00f2ea); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  /* Login */
+  #login {
+    justify-content:center;
+    align-items:center;
+    padding:24px;
+    background:linear-gradient(160deg,#0a0a0a,#1a1a2e);
+  }
+  #login h1 {
+    font-size:36px;
+    margin-bottom:8px;
+    background:linear-gradient(90deg,#ff0050,#00f2ea);
+    -webkit-background-clip:text;
+    -webkit-text-fill-color:transparent;
+  }
   #login p { color:#888; margin-bottom:24px; font-size:14px; text-align:center; }
   #login input {
     width:100%; max-width:320px; padding:14px 16px; border-radius:12px;
-    border:1px solid #333; background:#111; color:#fff; font-size:15px; margin-bottom:12px; outline:none;
+    border:1px solid #333; background:#111; color:#fff; font-size:15px;
+    margin-bottom:12px; outline:none;
   }
   #login input:focus { border-color:#ff0050; }
   #login button {
     width:100%; max-width:320px; padding:14px; border:none; border-radius:12px;
     background:#ff0050; color:#fff; font-size:16px; font-weight:600; cursor:pointer;
   }
-  #login button:active { transform:scale(0.98); }
   .invite-note { margin-top:16px; font-size:12px; color:#666; }
 
+  /* Feed */
   #feed { position:relative; background:#000; }
-  .feed-scroll { flex:1; overflow-y:scroll; scroll-snap-type:y mandatory; scrollbar-width:none; }
+  .feed-scroll {
+    flex:1;
+    min-height:0;
+    overflow-y:scroll;
+    scroll-snap-type:y mandatory;
+    scrollbar-width:none;
+  }
   .feed-scroll::-webkit-scrollbar { display:none; }
-  .video-card { position:relative; height:100dvh; width:100%; scroll-snap-align:start; display:flex; align-items:center; justify-content:center; background:#000; }
-  .video-card video { width:100%; height:100%; object-fit:contain; background:#000; }
 
-  .overlay-right { position:absolute; right:12px; bottom:120px; display:flex; flex-direction:column; gap:20px; align-items:center; }
-  .action-btn { display:flex; flex-direction:column; align-items:center; gap:4px; cursor:pointer; user-select:none; }
-  .action-btn .icon { width:44px; height:44px; border-radius:50%; background:rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; font-size:22px; backdrop-filter:blur(8px); transition:transform 0.15s; }
-  .action-btn:active .icon { transform:scale(0.85); }
+  .video-card {
+    position:relative;
+    height:100%;
+    width:100%;
+    scroll-snap-align:start;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:linear-gradient(135deg,#111827,#1f2937);
+  }
+  .video-card video {
+    width:100%;
+    height:100%;
+    object-fit:contain;
+    background:#000;
+  }
+  .video-fallback {
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    color:#9ca3af;
+    font-size:14px;
+    text-align:center;
+    padding:24px;
+    pointer-events:none;
+  }
+
+  .overlay-right {
+    position:absolute;
+    right:12px;
+    bottom:24px;
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+    align-items:center;
+    z-index:5;
+  }
+  .action-btn {
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+    cursor:pointer; user-select:none;
+  }
+  .action-btn .icon {
+    width:44px; height:44px; border-radius:50%;
+    background:rgba(0,0,0,0.55);
+    display:flex; align-items:center; justify-content:center;
+    font-size:22px; backdrop-filter:blur(8px);
+  }
   .action-btn.liked .icon { color:#ff0050; }
   .action-btn .count { font-size:12px; color:#fff; font-weight:600; }
 
-  .overlay-bottom { position:absolute; left:12px; right:80px; bottom:90px; }
+  .overlay-bottom {
+    position:absolute;
+    left:12px;
+    right:80px;
+    bottom:24px;
+    z-index:5;
+  }
   .overlay-bottom .username { font-weight:700; font-size:16px; margin-bottom:4px; }
   .overlay-bottom .caption { font-size:13px; line-height:1.4; color:#eee; }
 
-  .modal { position:absolute; inset:0; background:rgba(0,0,0,0.6); display:none; align-items:flex-end; z-index:100; }
+  /* Bottom Nav - now flex item, always visible */
+  .bottom-nav {
+    height:64px;
+    flex-shrink:0;
+    background:#000;
+    display:flex;
+    justify-content:space-around;
+    align-items:center;
+    border-top:1px solid #222;
+    z-index:100;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  .nav-item {
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:2px;
+    background:none;
+    border:none;
+    color:#888;
+    font-size:11px;
+    cursor:pointer;
+    padding:6px 0;
+  }
+  .nav-item .nav-icon { font-size:21px; line-height:1; }
+  .nav-item.active { color:#fff; }
+  .nav-item.upload .nav-icon {
+    width:40px; height:30px; border-radius:8px;
+    background:#ff0050; color:#fff; font-size:20px; font-weight:700;
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  /* Comments Modal */
+  .modal {
+    position:absolute; inset:0;
+    background:rgba(0,0,0,0.65);
+    display:none; align-items:flex-end; z-index:200;
+  }
   .modal.active { display:flex; }
-  .modal-content { width:100%; height:70%; background:#111; border-radius:20px 20px 0 0; display:flex; flex-direction:column; }
-  .modal-header { padding:16px; border-bottom:1px solid #222; display:flex; justify-content:space-between; align-items:center; }
-  .modal-header h3 { font-size:16px; }
-  .modal-header button { background:none; border:none; color:#fff; font-size:24px; cursor:pointer; }
+  .modal-content {
+    width:100%; height:70%; background:#111;
+    border-radius:20px 20px 0 0;
+    display:flex; flex-direction:column;
+  }
+  .modal-header {
+    padding:16px; border-bottom:1px solid #222;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .modal-header button { background:none; border:none; color:#fff; font-size:26px; }
   .comments-list { flex:1; overflow-y:auto; padding:16px; }
   .comment-item { display:flex; gap:10px; margin-bottom:16px; }
-  .comment-avatar { width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg,#ff0050,#00f2ea); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; }
-  .comment-body .name { font-size:13px; font-weight:600; color:#fff; }
+  .comment-avatar {
+    width:36px; height:36px; border-radius:50%;
+    background:linear-gradient(135deg,#ff0050,#00f2ea);
+    flex-shrink:0; display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:14px;
+  }
+  .comment-body .name { font-size:13px; font-weight:600; }
   .comment-body .text { font-size:13px; color:#ccc; margin-top:2px; }
-  .comment-input-row { padding:12px; border-top:1px solid #222; display:flex; gap:8px; }
-  .comment-input-row input { flex:1; padding:12px 14px; border-radius:24px; border:1px solid #333; background:#1a1a1a; color:#fff; font-size:14px; outline:none; }
-  .comment-input-row button { padding:0 20px; border:none; border-radius:24px; background:#ff0050; color:#fff; font-weight:600; cursor:pointer; }
+  .comment-input-row {
+    padding:12px; border-top:1px solid #222; display:flex; gap:8px;
+  }
+  .comment-input-row input {
+    flex:1; padding:12px 14px; border-radius:24px;
+    border:1px solid #333; background:#1a1a1a; color:#fff; outline:none;
+  }
+  .comment-input-row button {
+    padding:0 20px; border:none; border-radius:24px;
+    background:#ff0050; color:#fff; font-weight:600;
+  }
 
-  .bottom-nav { position:absolute; bottom:0; left:0; right:0; height:64px; background:#000; display:flex; justify-content:space-around; align-items:center; border-top:1px solid #1a1a1a; z-index:50; }
-  .nav-btn { background:none; border:none; color:#888; font-size:22px; cursor:pointer; padding:8px 20px; }
-  .nav-btn.active { color:#fff; }
-  .nav-upload { width:44px; height:32px; border-radius:8px; background:#ff0050; color:#fff; font-size:20px; font-weight:700; display:flex; align-items:center; justify-content:center; }
-
-  #profile { background:#0a0a0a; padding-top:60px; padding-bottom:64px; }
-  .profile-header { text-align:center; padding:24px; }
-  .profile-avatar { width:88px; height:88px; border-radius:50%; background:linear-gradient(135deg,#ff0050,#00f2ea); margin:0 auto 12px; display:flex; align-items:center; justify-content:center; font-size:36px; font-weight:700; }
+  /* Profile */
+  #profile { background:#0a0a0a; }
+  .profile-scroll { flex:1; overflow-y:auto; }
+  .profile-header { text-align:center; padding:32px 24px 16px; }
+  .profile-avatar {
+    width:84px; height:84px; border-radius:50%;
+    background:linear-gradient(135deg,#ff0050,#00f2ea);
+    margin:0 auto 12px; display:flex; align-items:center; justify-content:center;
+    font-size:34px; font-weight:700;
+  }
   .profile-name { font-size:20px; font-weight:700; }
-  .profile-stats { display:flex; justify-content:center; gap:32px; margin-top:16px; }
-  .stat { text-align:center; }
+  .profile-stats {
+    display:flex; justify-content:center; gap:32px; margin-top:16px;
+  }
   .stat .num { font-size:18px; font-weight:700; }
   .stat .label { font-size:12px; color:#888; }
-  .profile-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; padding:2px; flex:1; overflow-y:auto; }
-  .grid-item { aspect-ratio:9/16; background:#1a1a1a; position:relative; }
+  .profile-grid {
+    display:grid; grid-template-columns:repeat(3,1fr);
+    gap:2px; padding:2px;
+  }
+  .grid-item { aspect-ratio:9/16; background:#1a1a1a; overflow:hidden; }
   .grid-item video { width:100%; height:100%; object-fit:cover; }
 
-  #upload { background:#0a0a0a; padding:60px 24px 24px; }
-  #upload h2 { margin-bottom:16px; }
-  .upload-box { border:2px dashed #444; border-radius:16px; padding:40px 20px; text-align:center; cursor:pointer; margin-bottom:16px; }
-  .upload-box:hover { border-color:#ff0050; }
-  .upload-box .icon { font-size:48px; margin-bottom:8px; }
+  /* Upload */
+  #upload { background:#0a0a0a; }
+  .upload-scroll {
+    flex:1; overflow-y:auto; padding:24px;
+  }
+  .upload-scroll h2 { margin-bottom:16px; font-size:22px; }
+  .upload-box {
+    border:2px dashed #444; border-radius:16px;
+    padding:36px 20px; text-align:center; cursor:pointer; margin-bottom:16px;
+  }
+  .upload-box .icon { font-size:44px; margin-bottom:8px; }
   .upload-box p { color:#888; font-size:14px; }
-  #upload textarea {
-    width:100%; padding:12px; border-radius:12px; border:1px solid #333; background:#111; color:#fff;
-    font-size:14px; resize:none; height:80px; outline:none; margin-bottom:16px; font-family:inherit;
+  #captionInput {
+    width:100%; padding:12px; border-radius:12px;
+    border:1px solid #333; background:#111; color:#fff;
+    font-size:14px; resize:none; height:80px; outline:none;
+    margin-bottom:16px; font-family:inherit;
   }
-  #upload button[type=submit] {
-    width:100%; padding:14px; border:none; border-radius:12px; background:#ff0050; color:#fff;
-    font-size:16px; font-weight:600; cursor:pointer;
+  #postBtn {
+    width:100%; padding:14px; border:none; border-radius:12px;
+    background:#ff0050; color:#fff; font-size:16px; font-weight:600;
   }
-  #upload button[type=submit]:disabled { opacity:0.4; cursor:not-allowed; }
-  .preview-video { width:100%; max-height:200px; border-radius:12px; margin-bottom:16px; object-fit:contain; background:#000; }
+  #postBtn:disabled { opacity:0.4; }
+  .preview-video {
+    width:100%; max-height:220px; border-radius:12px;
+    margin-bottom:16px; object-fit:contain; background:#000;
+  }
 </style>
 </head>
 <body>
 <div class="app">
 
+  <!-- LOGIN -->
   <div class="screen active" id="login">
     <h1>Flickgram</h1>
     <p>Invite-only short video prototype</p>
@@ -108,15 +270,23 @@
     <p class="invite-note">🔒 Prototype — data stays on this device</p>
   </div>
 
+  <!-- FEED -->
   <div class="screen" id="feed">
     <div class="feed-scroll" id="feedScroll"></div>
     <div class="bottom-nav">
-      <button class="nav-btn active" onclick="showScreen('feed')">🏠</button>
-      <button class="nav-btn nav-upload" onclick="showScreen('upload')">+</button>
-      <button class="nav-btn" onclick="showScreen('profile')">👤</button>
+      <button class="nav-item active" onclick="showScreen('feed')">
+        <span class="nav-icon">🏠</span><span>Home</span>
+      </button>
+      <button class="nav-item upload" onclick="showScreen('upload')">
+        <span class="nav-icon">+</span><span>Post</span>
+      </button>
+      <button class="nav-item" onclick="showScreen('profile')">
+        <span class="nav-icon">👤</span><span>Profile</span>
+      </button>
     </div>
   </div>
 
+  <!-- COMMENTS MODAL -->
   <div class="modal" id="commentModal">
     <div class="modal-content">
       <div class="modal-header">
@@ -131,69 +301,104 @@
     </div>
   </div>
 
+  <!-- PROFILE -->
   <div class="screen" id="profile">
-    <div class="profile-header">
-      <div class="profile-avatar" id="profileAvatar">U</div>
-      <div class="profile-name" id="profileName">user</div>
-      <div class="profile-stats">
-        <div class="stat"><div class="num" id="statPosts">0</div><div class="label">Posts</div></div>
-        <div class="stat"><div class="num">0</div><div class="label">Followers</div></div>
-        <div class="stat"><div class="num">0</div><div class="label">Following</div></div>
+    <div class="profile-scroll">
+      <div class="profile-header">
+        <div class="profile-avatar" id="profileAvatar">U</div>
+        <div class="profile-name" id="profileName">user</div>
+        <div class="profile-stats">
+          <div class="stat"><div class="num" id="statPosts">0</div><div class="label">Posts</div></div>
+          <div class="stat"><div class="num">0</div><div class="label">Followers</div></div>
+          <div class="stat"><div class="num">0</div><div class="label">Following</div></div>
+        </div>
       </div>
+      <div class="profile-grid" id="profileGrid"></div>
     </div>
-    <div class="profile-grid" id="profileGrid"></div>
     <div class="bottom-nav">
-      <button class="nav-btn" onclick="showScreen('feed')">🏠</button>
-      <button class="nav-btn nav-upload" onclick="showScreen('upload')">+</button>
-      <button class="nav-btn active" onclick="showScreen('profile')">👤</button>
+      <button class="nav-item" onclick="showScreen('feed')">
+        <span class="nav-icon">🏠</span><span>Home</span>
+      </button>
+      <button class="nav-item upload" onclick="showScreen('upload')">
+        <span class="nav-icon">+</span><span>Post</span>
+      </button>
+      <button class="nav-item active" onclick="showScreen('profile')">
+        <span class="nav-icon">👤</span><span>Profile</span>
+      </button>
     </div>
   </div>
 
+  <!-- UPLOAD -->
   <div class="screen" id="upload">
-    <h2>New Post</h2>
-    <video id="previewVideo" class="preview-video" style="display:none" controls></video>
-    <label class="upload-box" for="videoFile">
-      <div class="icon">📹</div>
-      <p>Tap to select a video</p>
-    </label>
-    <input type="file" id="videoFile" accept="video/*" style="display:none" />
-    <textarea id="captionInput" placeholder="Write a caption..."></textarea>
-    <button type="button" id="postBtn" onclick="publishVideo()" disabled>Post</button>
+    <div class="upload-scroll">
+      <h2>New Post</h2>
+      <video id="previewVideo" class="preview-video" style="display:none" controls></video>
+      <label class="upload-box" for="videoFile">
+        <div class="icon">📹</div>
+        <p>Tap to select a video</p>
+      </label>
+      <input type="file" id="videoFile" accept="video/*" style="display:none" />
+      <textarea id="captionInput" placeholder="Write a caption..."></textarea>
+      <button type="button" id="postBtn" onclick="publishVideo()" disabled>Post</button>
+    </div>
     <div class="bottom-nav">
-      <button class="nav-btn" onclick="showScreen('feed')">🏠</button>
-      <button class="nav-btn nav-upload" onclick="showScreen('upload')">+</button>
-      <button class="nav-btn" onclick="showScreen('profile')">👤</button>
+      <button class="nav-item" onclick="showScreen('feed')">
+        <span class="nav-icon">🏠</span><span>Home</span>
+      </button>
+      <button class="nav-item upload active" onclick="showScreen('upload')">
+        <span class="nav-icon">+</span><span>Post</span>
+      </button>
+      <button class="nav-item" onclick="showScreen('profile')">
+        <span class="nav-icon">👤</span><span>Profile</span>
+      </button>
     </div>
   </div>
 
 </div>
 
 <script>
-const STORAGE_KEY = 'flickgram_v1';
-
+const STORAGE_KEY = 'flickgram_v2';
 let state = { user: null, videos: [], likes: {}, comments: {} };
 let currentVideoId = null;
 let pendingFile = null;
 
+const DEMO_VIDEOS = [
+  {
+    id: 'demo1', userId: 'demo', username: 'flickgram_user',
+    caption: 'Welcome to Flickgram ✨',
+    url: 'https://www.w3schools.com/html/mov_bbb.mp4',
+    createdAt: Date.now() - 1000
+  },
+  {
+    id: 'demo2', userId: 'demo', username: 'flickgram_user',
+    caption: 'Sample clip 2',
+    url: 'https://media.w3.org/2010/05/sintel/trailer.mp4',
+    createdAt: Date.now() - 2000
+  },
+  {
+    id: 'demo3', userId: 'demo', username: 'flickgram_user',
+    caption: 'Sample clip 3',
+    url: 'https://www.w3schools.com/html/movie.mp4',
+    createdAt: Date.now() - 3000
+  }
+];
+
 function init() {
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) { try { state = JSON.parse(saved); } catch(e) {} }
-
   if (!state.videos || state.videos.length === 0) {
-    state.videos = [
-      { id: 'demo1', userId: 'demo', username: 'flickgram_user', caption: 'Welcome to Flickgram ✨', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4', createdAt: Date.now() - 1000 },
-      { id: 'demo2', userId: 'demo', username: 'flickgram_user', caption: 'Sample clip 2', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4', createdAt: Date.now() - 2000 },
-      { id: 'demo3', userId: 'demo', username: 'flickgram_user', caption: 'Sample clip 3', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4', createdAt: Date.now() - 3000 },
-    ];
+    state.videos = DEMO_VIDEOS;
     save();
   }
-
-  if (state.user) { showScreen('feed'); renderFeed(); }
+  if (state.user) {
+    showScreen('feed');
+  } else {
+    showScreen('login');
+  }
 }
 
 function save() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch(e) { console.warn('Storage failed', e); }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {}
 }
 
 function login() {
@@ -203,7 +408,6 @@ function login() {
   state.user = { id: 'u_' + Date.now(), email, username };
   save();
   showScreen('feed');
-  renderFeed();
 }
 
 function showScreen(name) {
@@ -221,12 +425,13 @@ function renderFeed() {
   videos.forEach(v => {
     const card = document.createElement('div');
     card.className = 'video-card';
-    card.dataset.id = v.id;
     const liked = state.likes[v.id]?.includes(state.user?.id);
     const likeCount = state.likes[v.id]?.length || 0;
     const commentCount = (state.comments[v.id] || []).length;
+
     card.innerHTML = `
-      <video src="${v.url}" loop muted playsinline preload="metadata"></video>
+      <div class="video-fallback">Loading video…</div>
+      <video src="${v.url}" loop muted playsinline preload="auto"></video>
       <div class="overlay-right">
         <div class="action-btn ${liked ? 'liked' : ''}" onclick="toggleLike('${v.id}')">
           <div class="icon">${liked ? '❤️' : '🤍'}</div>
@@ -246,8 +451,13 @@ function renderFeed() {
         <div class="caption">${escapeHtml(v.caption || '')}</div>
       </div>
     `;
+
     const vid = card.querySelector('video');
+    const fallback = card.querySelector('.video-fallback');
+    vid.addEventListener('loadeddata', () => { fallback.style.display = 'none'; });
+    vid.addEventListener('error', () => { fallback.textContent = 'Video load nahi hua — internet check karein'; });
     vid.addEventListener('click', () => { vid.paused ? vid.play() : vid.pause(); });
+
     container.appendChild(card);
   });
 
@@ -286,18 +496,16 @@ function openComments(videoId) {
   document.getElementById('commentModal').classList.add('active');
   renderComments();
 }
-
 function closeComments() {
   document.getElementById('commentModal').classList.remove('active');
   currentVideoId = null;
 }
-
 function renderComments() {
   const list = document.getElementById('commentsList');
   const comments = state.comments[currentVideoId] || [];
   document.getElementById('commentCount').textContent = `Comments (${comments.length})`;
   if (comments.length === 0) {
-    list.innerHTML = '<p style="color:#555;text-align:center;padding:40px 0;">No comments yet. Be the first!</p>';
+    list.innerHTML = '<p style="color:#666;text-align:center;padding:40px 0;">No comments yet. Be the first!</p>';
     return;
   }
   list.innerHTML = comments.map(c => `
@@ -310,7 +518,6 @@ function renderComments() {
     </div>
   `).join('');
 }
-
 function postComment() {
   const input = document.getElementById('commentInput');
   const text = input.value.trim();
@@ -320,7 +527,7 @@ function postComment() {
     id: 'c_' + Date.now(),
     username: state.user.username,
     text,
-    createdAt: Date.now(),
+    createdAt: Date.now()
   });
   input.value = '';
   save();
@@ -334,7 +541,6 @@ function resetUpload() {
   document.getElementById('previewVideo').style.display = 'none';
   document.getElementById('postBtn').disabled = true;
 }
-
 document.getElementById('videoFile').addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -344,25 +550,23 @@ document.getElementById('videoFile').addEventListener('change', (e) => {
   preview.style.display = 'block';
   document.getElementById('postBtn').disabled = false;
 });
-
 function publishVideo() {
   if (!pendingFile || !state.user) return;
   const reader = new FileReader();
   reader.onload = (e) => {
-    const newVideo = {
+    state.videos.unshift({
       id: 'v_' + Date.now(),
       userId: state.user.id,
       username: state.user.username,
       caption: document.getElementById('captionInput').value.trim(),
       url: e.target.result,
-      createdAt: Date.now(),
-    };
-    state.videos.unshift(newVideo);
+      createdAt: Date.now()
+    });
     save();
     showScreen('feed');
   };
   if (pendingFile.size > 2 * 1024 * 1024) {
-    alert('Video large hai. Abhi play hoga, par refresh ke baad prototype me gayab ho sakta hai. Real app me cloud storage use karenge.');
+    alert('Video large hai. Abhi play hoga par refresh ke baad prototype me save nahi rahega.');
   }
   reader.readAsDataURL(pendingFile);
 }
@@ -375,7 +579,7 @@ function renderProfile() {
   document.getElementById('statPosts').textContent = myVideos.length;
   const grid = document.getElementById('profileGrid');
   if (myVideos.length === 0) {
-    grid.innerHTML = '<p style="grid-column:1/-1;color:#555;text-align:center;padding:40px;">No posts yet</p>';
+    grid.innerHTML = '<p style="grid-column:1/-1;color:#666;text-align:center;padding:40px;">No posts yet</p>';
     return;
   }
   grid.innerHTML = myVideos.map(v => `
