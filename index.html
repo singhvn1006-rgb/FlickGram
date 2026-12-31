@@ -7,44 +7,25 @@
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body {
-    width:100%;
-    height:100%;
-    overflow:hidden;
-    background:#000;
-    color:#fff;
+    width:100%; height:100%; overflow:hidden; background:#000; color:#fff;
     font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
   .app {
-    position:relative;
-    height:100dvh;
-    width:100vw;
-    max-width:480px;
-    margin:0 auto;
-    background:#000;
-    overflow:hidden;
+    position:relative; height:100dvh; width:100vw; max-width:480px; margin:0 auto;
+    background:#000; overflow:hidden;
   }
-  .screen {
-    position:absolute;
-    inset:0;
-    display:none;
-    flex-direction:column;
-    height:100%;
-  }
+  .screen { position:absolute; inset:0; display:none; flex-direction:column; height:100%; }
   .screen.active { display:flex; }
 
-  /* Login */
+  /* LOGIN */
   #login {
-    justify-content:center;
-    align-items:center;
-    padding:24px;
+    justify-content:center; align-items:center; padding:24px;
     background:linear-gradient(160deg,#0a0a0a,#1a1a2e);
   }
   #login h1 {
-    font-size:36px;
-    margin-bottom:8px;
+    font-size:38px; font-weight:800; margin-bottom:8px;
     background:linear-gradient(90deg,#ff0050,#00f2ea);
-    -webkit-background-clip:text;
-    -webkit-text-fill-color:transparent;
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
   }
   #login p { color:#888; margin-bottom:24px; font-size:14px; text-align:center; }
   #login input {
@@ -55,207 +36,154 @@
   #login input:focus { border-color:#ff0050; }
   #login button {
     width:100%; max-width:320px; padding:14px; border:none; border-radius:12px;
-    background:#ff0050; color:#fff; font-size:16px; font-weight:600; cursor:pointer;
+    background:#ff0050; color:#fff; font-size:16px; font-weight:700; cursor:pointer;
   }
   .invite-note { margin-top:16px; font-size:12px; color:#666; }
 
-  /* Feed */
+  /* FEED */
   #feed { position:relative; background:#000; }
+  .feed-topbar {
+    height:48px; flex-shrink:0; display:flex; align-items:center; justify-content:center; gap:24px;
+    background:#000; border-bottom:1px solid #111; z-index:20;
+  }
+  .feed-tab {
+    background:none; border:none; color:#777; font-size:15px; font-weight:600;
+    position:relative; padding:6px 4px; cursor:pointer;
+  }
+  .feed-tab.active { color:#fff; }
+  .feed-tab.active::after {
+    content:''; position:absolute; bottom:-6px; left:20%; right:20%; height:2px;
+    background:#fff; border-radius:2px;
+  }
+
   .feed-scroll {
-    flex:1;
-    min-height:0;
-    overflow-y:scroll;
-    scroll-snap-type:y mandatory;
-    scrollbar-width:none;
+    flex:1; min-height:0; overflow-y:scroll;
+    scroll-snap-type:y mandatory; scrollbar-width:none;
   }
   .feed-scroll::-webkit-scrollbar { display:none; }
 
   .video-card {
-    position:relative;
-    height:100%;
-    width:100%;
-    scroll-snap-align:start;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    background:linear-gradient(135deg,#111827,#1f2937);
+    position:relative; height:100%; width:100%; scroll-snap-align:start;
+    display:flex; align-items:center; justify-content:center;
+    background:#111; overflow:hidden;
   }
   .video-card video {
-    width:100%;
-    height:100%;
-    object-fit:contain;
-    background:#000;
+    width:100%; height:100%; object-fit:cover; background:#000;
+  }
+  .video-card::after {
+    content:''; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(to bottom, rgba(0,0,0,0.25) 0%, transparent 20%, transparent 65%, rgba(0,0,0,0.75) 100%);
   }
   .video-fallback {
-    position:absolute;
-    inset:0;
-    display:flex;
-    flex-direction:column;
-    align-items:center;
-    justify-content:center;
-    color:#9ca3af;
-    font-size:14px;
-    text-align:center;
-    padding:24px;
-    pointer-events:none;
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:#9ca3af; font-size:14px; text-align:center; padding:24px; pointer-events:none; z-index:1;
   }
 
   .overlay-right {
-    position:absolute;
-    right:12px;
-    bottom:24px;
-    display:flex;
-    flex-direction:column;
-    gap:18px;
-    align-items:center;
-    z-index:5;
+    position:absolute; right:12px; bottom:82px; display:flex; flex-direction:column;
+    gap:18px; align-items:center; z-index:10;
   }
   .action-btn {
     display:flex; flex-direction:column; align-items:center; gap:4px;
-    cursor:pointer; user-select:none;
+    cursor:pointer; user-select:none; color:#fff;
   }
-  .action-btn .icon {
-    width:44px; height:44px; border-radius:50%;
-    background:rgba(0,0,0,0.55);
-    display:flex; align-items:center; justify-content:center;
-    font-size:22px; backdrop-filter:blur(8px);
-  }
-  .action-btn.liked .icon { color:#ff0050; }
-  .action-btn .count { font-size:12px; color:#fff; font-weight:600; }
+  .action-btn svg { width:28px; height:28px; filter:drop-shadow(0 1px 3px rgba(0,0,0,0.6)); }
+  .action-btn.liked svg { fill:#ff0050; color:#ff0050; }
+  .action-btn .count { font-size:12px; color:#fff; font-weight:600; text-shadow:0 1px 3px rgba(0,0,0,0.8); }
 
   .overlay-bottom {
-    position:absolute;
-    left:12px;
-    right:80px;
-    bottom:24px;
-    z-index:5;
+    position:absolute; left:14px; right:76px; bottom:82px; z-index:10;
   }
-  .overlay-bottom .username { font-weight:700; font-size:16px; margin-bottom:4px; }
-  .overlay-bottom .caption { font-size:13px; line-height:1.4; color:#eee; }
+  .overlay-bottom .username { font-weight:700; font-size:16px; margin-bottom:4px; text-shadow:0 1px 4px rgba(0,0,0,0.8); }
+  .overlay-bottom .caption { font-size:13px; line-height:1.4; color:#f1f1f1; text-shadow:0 1px 4px rgba(0,0,0,0.8); }
 
-  /* Bottom Nav - now flex item, always visible */
+  /* BOTTOM NAV */
   .bottom-nav {
-    height:64px;
-    flex-shrink:0;
-    background:#000;
-    display:flex;
-    justify-content:space-around;
-    align-items:center;
-    border-top:1px solid #222;
-    z-index:100;
-    padding-bottom:env(safe-area-inset-bottom);
+    height:60px; flex-shrink:0; background:#000; display:flex;
+    justify-content:space-around; align-items:center; border-top:1px solid #1f1f1f;
+    z-index:100; padding-bottom:env(safe-area-inset-bottom);
   }
   .nav-item {
-    flex:1;
-    display:flex;
-    flex-direction:column;
-    align-items:center;
-    justify-content:center;
-    gap:2px;
-    background:none;
-    border:none;
-    color:#888;
-    font-size:11px;
-    cursor:pointer;
-    padding:6px 0;
+    flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:3px; background:none; border:none; color:#777; font-size:11px; font-weight:500;
+    cursor:pointer; padding:4px 0;
   }
-  .nav-item .nav-icon { font-size:21px; line-height:1; }
+  .nav-item svg { width:24px; height:24px; fill:currentColor; }
   .nav-item.active { color:#fff; }
-  .nav-item.upload .nav-icon {
-    width:40px; height:30px; border-radius:8px;
-    background:#ff0050; color:#fff; font-size:20px; font-weight:700;
-    display:flex; align-items:center; justify-content:center;
+  .nav-item.upload .plus-box {
+    width:44px; height:28px; border-radius:8px; background:#fff; color:#000;
+    display:flex; align-items:center; justify-content:center; position:relative;
+    box-shadow: 2px 2px 0 #ff0050, -2px -2px 0 #00f2ea;
   }
+  .nav-item.upload .plus-box svg { width:18px; height:18px; fill:#000; }
 
-  /* Comments Modal */
-  .modal {
-    position:absolute; inset:0;
-    background:rgba(0,0,0,0.65);
-    display:none; align-items:flex-end; z-index:200;
-  }
+  /* COMMENTS MODAL */
+  .modal { position:absolute; inset:0; background:rgba(0,0,0,0.65); display:none; align-items:flex-end; z-index:200; }
   .modal.active { display:flex; }
-  .modal-content {
-    width:100%; height:70%; background:#111;
-    border-radius:20px 20px 0 0;
-    display:flex; flex-direction:column;
-  }
-  .modal-header {
-    padding:16px; border-bottom:1px solid #222;
-    display:flex; justify-content:space-between; align-items:center;
-  }
+  .modal-content { width:100%; height:70%; background:#111; border-radius:20px 20px 0 0; display:flex; flex-direction:column; }
+  .modal-header { padding:16px; border-bottom:1px solid #222; display:flex; justify-content:space-between; align-items:center; }
   .modal-header button { background:none; border:none; color:#fff; font-size:26px; }
   .comments-list { flex:1; overflow-y:auto; padding:16px; }
   .comment-item { display:flex; gap:10px; margin-bottom:16px; }
   .comment-avatar {
-    width:36px; height:36px; border-radius:50%;
-    background:linear-gradient(135deg,#ff0050,#00f2ea);
-    flex-shrink:0; display:flex; align-items:center; justify-content:center;
-    font-weight:700; font-size:14px;
+    width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg,#ff0050,#00f2ea);
+    flex-shrink:0; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px;
   }
   .comment-body .name { font-size:13px; font-weight:600; }
   .comment-body .text { font-size:13px; color:#ccc; margin-top:2px; }
-  .comment-input-row {
-    padding:12px; border-top:1px solid #222; display:flex; gap:8px;
-  }
+  .comment-input-row { padding:12px; border-top:1px solid #222; display:flex; gap:8px; }
   .comment-input-row input {
-    flex:1; padding:12px 14px; border-radius:24px;
-    border:1px solid #333; background:#1a1a1a; color:#fff; outline:none;
+    flex:1; padding:12px 14px; border-radius:24px; border:1px solid #333;
+    background:#1a1a1a; color:#fff; outline:none;
   }
-  .comment-input-row button {
-    padding:0 20px; border:none; border-radius:24px;
-    background:#ff0050; color:#fff; font-weight:600;
-  }
+  .comment-input-row button { padding:0 20px; border:none; border-radius:24px; background:#ff0050; color:#fff; font-weight:600; }
 
-  /* Profile */
+  /* PROFILE */
   #profile { background:#0a0a0a; }
   .profile-scroll { flex:1; overflow-y:auto; }
-  .profile-header { text-align:center; padding:32px 24px 16px; }
+  .profile-header { text-align:center; padding:28px 24px 16px; }
   .profile-avatar {
-    width:84px; height:84px; border-radius:50%;
-    background:linear-gradient(135deg,#ff0050,#00f2ea);
-    margin:0 auto 12px; display:flex; align-items:center; justify-content:center;
-    font-size:34px; font-weight:700;
+    width:84px; height:84px; border-radius:50%; background:linear-gradient(135deg,#ff0050,#00f2ea);
+    margin:0 auto 12px; display:flex; align-items:center; justify-content:center; font-size:34px; font-weight:700;
   }
   .profile-name { font-size:20px; font-weight:700; }
-  .profile-stats {
-    display:flex; justify-content:center; gap:32px; margin-top:16px;
-  }
+  .profile-stats { display:flex; justify-content:center; gap:32px; margin-top:16px; }
   .stat .num { font-size:18px; font-weight:700; }
   .stat .label { font-size:12px; color:#888; }
-  .profile-grid {
-    display:grid; grid-template-columns:repeat(3,1fr);
-    gap:2px; padding:2px;
-  }
+  .profile-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; padding:2px; }
   .grid-item { aspect-ratio:9/16; background:#1a1a1a; overflow:hidden; }
   .grid-item video { width:100%; height:100%; object-fit:cover; }
 
-  /* Upload */
+  /* UPLOAD */
   #upload { background:#0a0a0a; }
-  .upload-scroll {
-    flex:1; overflow-y:auto; padding:24px;
+  .upload-scroll { flex:1; overflow-y:auto; padding:20px 16px 24px; }
+  .upload-header { font-size:20px; font-weight:700; margin-bottom:16px; }
+  .preview-wrap { width:100%; margin-bottom:16px; display:none; }
+  .preview-video {
+    width:100%; max-height:260px; border-radius:14px; object-fit:contain; background:#000; display:block;
   }
-  .upload-scroll h2 { margin-bottom:16px; font-size:22px; }
   .upload-box {
-    border:2px dashed #444; border-radius:16px;
-    padding:36px 20px; text-align:center; cursor:pointer; margin-bottom:16px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    width:100%; border:2px dashed #3a3a3a; border-radius:16px;
+    padding:28px 16px; text-align:center; cursor:pointer; margin-bottom:16px;
+    background:#111; transition:border-color 0.2s;
   }
-  .upload-box .icon { font-size:44px; margin-bottom:8px; }
-  .upload-box p { color:#888; font-size:14px; }
+  .upload-box:active { border-color:#ff0050; }
+  .upload-box svg { width:42px; height:42px; color:#777; margin-bottom:8px; }
+  .upload-box p { color:#999; font-size:14px; font-weight:500; }
   #captionInput {
-    width:100%; padding:12px; border-radius:12px;
-    border:1px solid #333; background:#111; color:#fff;
-    font-size:14px; resize:none; height:80px; outline:none;
+    display:block; width:100%; padding:12px 14px; border-radius:12px;
+    border:1px solid #2c2c2c; background:#141414; color:#fff;
+    font-size:14px; resize:none; height:84px; outline:none;
     margin-bottom:16px; font-family:inherit;
   }
+  #captionInput:focus { border-color:#ff0050; }
   #postBtn {
-    width:100%; padding:14px; border:none; border-radius:12px;
-    background:#ff0050; color:#fff; font-size:16px; font-weight:600;
+    display:block; width:100%; padding:14px; border:none; border-radius:12px;
+    background:linear-gradient(90deg,#ff0050,#ff2e63); color:#fff;
+    font-size:16px; font-weight:700; cursor:pointer;
   }
-  #postBtn:disabled { opacity:0.4; }
-  .preview-video {
-    width:100%; max-height:220px; border-radius:12px;
-    margin-bottom:16px; object-fit:contain; background:#000;
-  }
+  #postBtn:disabled { opacity:0.4; cursor:not-allowed; }
 </style>
 </head>
 <body>
@@ -272,16 +200,27 @@
 
   <!-- FEED -->
   <div class="screen" id="feed">
+    <div class="feed-topbar">
+      <button class="feed-tab">Following</button>
+      <button class="feed-tab active">For You</button>
+    </div>
+
     <div class="feed-scroll" id="feedScroll"></div>
+
     <div class="bottom-nav">
       <button class="nav-item active" onclick="showScreen('feed')">
-        <span class="nav-icon">🏠</span><span>Home</span>
+        <svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z"/></svg>
+        <span>Home</span>
       </button>
       <button class="nav-item upload" onclick="showScreen('upload')">
-        <span class="nav-icon">+</span><span>Post</span>
+        <span class="plus-box">
+          <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        </span>
+        <span>Post</span>
       </button>
       <button class="nav-item" onclick="showScreen('profile')">
-        <span class="nav-icon">👤</span><span>Profile</span>
+        <svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 5-2.3 5-5s-2.3-5-5-5-5 2.3-5 5 2.3 5 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg>
+        <span>Profile</span>
       </button>
     </div>
   </div>
@@ -317,13 +256,18 @@
     </div>
     <div class="bottom-nav">
       <button class="nav-item" onclick="showScreen('feed')">
-        <span class="nav-icon">🏠</span><span>Home</span>
+        <svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z"/></svg>
+        <span>Home</span>
       </button>
       <button class="nav-item upload" onclick="showScreen('upload')">
-        <span class="nav-icon">+</span><span>Post</span>
+        <span class="plus-box">
+          <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        </span>
+        <span>Post</span>
       </button>
       <button class="nav-item active" onclick="showScreen('profile')">
-        <span class="nav-icon">👤</span><span>Profile</span>
+        <svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 5-2.3 5-5s-2.3-5-5-5-5 2.3-5 5 2.3 5 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg>
+        <span>Profile</span>
       </button>
     </div>
   </div>
@@ -331,25 +275,39 @@
   <!-- UPLOAD -->
   <div class="screen" id="upload">
     <div class="upload-scroll">
-      <h2>New Post</h2>
-      <video id="previewVideo" class="preview-video" style="display:none" controls></video>
-      <label class="upload-box" for="videoFile">
-        <div class="icon">📹</div>
-        <p>Tap to select a video</p>
+      <div class="upload-header">New Post</div>
+
+      <div class="preview-wrap" id="previewWrap">
+        <video id="previewVideo" class="preview-video" controls playsinline></video>
+      </div>
+
+      <label class="upload-box" for="videoFile" id="uploadBox">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="2" y="6" width="14" height="12" rx="2"></rect>
+          <path d="M16 10l6-3v10l-6-3"></path>
+        </svg>
+        <p id="uploadBoxText">Tap to select a video</p>
       </label>
       <input type="file" id="videoFile" accept="video/*" style="display:none" />
+
       <textarea id="captionInput" placeholder="Write a caption..."></textarea>
       <button type="button" id="postBtn" onclick="publishVideo()" disabled>Post</button>
     </div>
+
     <div class="bottom-nav">
       <button class="nav-item" onclick="showScreen('feed')">
-        <span class="nav-icon">🏠</span><span>Home</span>
+        <svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z"/></svg>
+        <span>Home</span>
       </button>
       <button class="nav-item upload active" onclick="showScreen('upload')">
-        <span class="nav-icon">+</span><span>Post</span>
+        <span class="plus-box">
+          <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        </span>
+        <span>Post</span>
       </button>
       <button class="nav-item" onclick="showScreen('profile')">
-        <span class="nav-icon">👤</span><span>Profile</span>
+        <svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 5-2.3 5-5s-2.3-5-5-5-5 2.3-5 5 2.3 5 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg>
+        <span>Profile</span>
       </button>
     </div>
   </div>
@@ -357,7 +315,7 @@
 </div>
 
 <script>
-const STORAGE_KEY = 'flickgram_v2';
+const STORAGE_KEY = 'flickgram_v3';
 let state = { user: null, videos: [], likes: {}, comments: {} };
 let currentVideoId = null;
 let pendingFile = null;
@@ -371,7 +329,7 @@ const DEMO_VIDEOS = [
   },
   {
     id: 'demo2', userId: 'demo', username: 'flickgram_user',
-    caption: 'Sample clip 2',
+    caption: 'Sample clip 2 — check the For You feed',
     url: 'https://media.w3.org/2010/05/sintel/trailer.mp4',
     createdAt: Date.now() - 2000
   },
@@ -390,11 +348,8 @@ function init() {
     state.videos = DEMO_VIDEOS;
     save();
   }
-  if (state.user) {
-    showScreen('feed');
-  } else {
-    showScreen('login');
-  }
+  if (state.user) showScreen('feed');
+  else showScreen('login');
 }
 
 function save() {
@@ -422,6 +377,7 @@ function renderFeed() {
   const container = document.getElementById('feedScroll');
   const videos = [...state.videos].sort((a, b) => b.createdAt - a.createdAt);
   container.innerHTML = '';
+
   videos.forEach(v => {
     const card = document.createElement('div');
     card.className = 'video-card';
@@ -434,15 +390,21 @@ function renderFeed() {
       <video src="${v.url}" loop muted playsinline preload="auto"></video>
       <div class="overlay-right">
         <div class="action-btn ${liked ? 'liked' : ''}" onclick="toggleLike('${v.id}')">
-          <div class="icon">${liked ? '❤️' : '🤍'}</div>
+          <svg viewBox="0 0 24 24" fill="${liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
+            <path d="M12 21s-7.5-4.6-10-9.3C.5 8.3 2.5 5 6 5c2.2 0 3.7 1.2 4.5 2.4C11.3 6.2 12.8 5 15 5c3.5 0 5.5 3.3 4 6.7C19.5 16.4 12 21 12 21z"/>
+          </svg>
           <div class="count">${likeCount}</div>
         </div>
         <div class="action-btn" onclick="openComments('${v.id}')">
-          <div class="icon">💬</div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 11.5a8.5 8.5 0 01-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1121 11.5z"/>
+          </svg>
           <div class="count">${commentCount}</div>
         </div>
         <div class="action-btn" onclick="shareVideo('${v.id}')">
-          <div class="icon">↗️</div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M12 3v13M7 8l5-5 5 5"/>
+          </svg>
           <div class="count">Share</div>
         </div>
       </div>
@@ -469,6 +431,7 @@ function renderFeed() {
       else vid.pause();
     });
   }, { threshold: 0.6 });
+
   container.querySelectorAll('.video-card').forEach(c => observer.observe(c));
 }
 
@@ -538,18 +501,23 @@ function resetUpload() {
   pendingFile = null;
   document.getElementById('videoFile').value = '';
   document.getElementById('captionInput').value = '';
-  document.getElementById('previewVideo').style.display = 'none';
+  document.getElementById('previewVideo').src = '';
+  document.getElementById('previewWrap').style.display = 'none';
+  document.getElementById('uploadBoxText').textContent = 'Tap to select a video';
   document.getElementById('postBtn').disabled = true;
 }
+
 document.getElementById('videoFile').addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (!file) return;
   pendingFile = file;
   const preview = document.getElementById('previewVideo');
   preview.src = URL.createObjectURL(file);
-  preview.style.display = 'block';
+  document.getElementById('previewWrap').style.display = 'block';
+  document.getElementById('uploadBoxText').textContent = 'Tap to change video';
   document.getElementById('postBtn').disabled = false;
 });
+
 function publishVideo() {
   if (!pendingFile || !state.user) return;
   const reader = new FileReader();
