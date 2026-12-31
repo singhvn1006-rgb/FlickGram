@@ -931,7 +931,16 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-init();
+window.addEventListener('load', function() {
+  if (!window.supabase) {
+    showBanner('Supabase load nahi hua — Internet/CDN check karein');
+    return;
+  }
+  if (!supabase) {
+    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+  init();
+});
 </script>
 </body>
 </html>
