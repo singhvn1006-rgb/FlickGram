@@ -381,28 +381,72 @@ function toggleAuthMode() {
 }
 
 async function handleAuth() {
-  const email = document.getElementById('emailInput').value.trim();
-  const password = document.getElementById('passwordInput').value.trim();
-  const username = document.getElementById('usernameInput').value.trim().toLowerCase();
+  try {
+    if (!window.supabase) {
+      alert('Supabase library load nahi hui. Internet check karein.');
+      return;
+    }
 
-  if (!email || !password) { alert('Email and password required'); return; }
+    const email = document.getElementById('emailInput').value.trim();
+    const password = document.getElementById('passwordInput').value.trim();
+    const username = document.getElementById('usernameInput').value.trim().toLowerCase();
 
-  if (isSignupMode) {
-    if (!username) { alert('Username required'); return; }
-    const { data, error } = await supabase.auth.signUp({
-      email, password,
-      options: { data: { username } }
-    });
-    if (error) { alert(error.message); return; }
-    currentUser = data.user;
-    await loadProfile();
-    showScreen('feed');
-  } else {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) { alert(error.message); return; }
-    currentUser = data.user;
-    await loadProfile();
-    showScreen('feed');
+    if (!email || !password) {
+      alert('Email aur password dono bharein');
+      return;
+    }
+
+    if (isSignupMode) {
+      if (!username) {
+        alert('Username required');
+        return;
+      }
+
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { username } }
+      });
+
+      if (error) {
+        alert('Signup Error: ' + error.message);
+        return;
+      }
+
+      currentUser = data.user;
+      await loadProfile();
+
+      // अगर trigger से profile न बने तो खुद बना दो
+      if (!currentProfile && currentUser) {
+        await supabase.from('profiles').upsert({
+          id: currentUser.id,
+          username: username,
+          display_name: username,
+          bio: '✨ Flickgram creator'
+        });
+        await loadProfile();
+      }
+
+      showScreen('feed');
+
+    } else {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password
+      });
+
+      if (error) {
+        alert('Login Error: ' + error.message);
+        return;
+      }
+
+      currentUser = data.user;
+      await loadProfile();
+      showScreen('feed');
+    }
+
+  } catch (err) {
+    alert('Auth Error: ' + (err.message || err));
   }
 }
 
