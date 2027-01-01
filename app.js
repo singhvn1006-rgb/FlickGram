@@ -263,7 +263,7 @@ async function loadFeed() {
           vid.muted = muted;
           vid.play().catch(()=>{});
           const id = en.target.dataset.id;
-          if (!seenIds.has(id)) { seenIds.add(id); sb.rpc('increment_video_view', { vid: id }).catch(()=>{}); }
+          if (!seenIds.has(id)) { seenIds.add(id); Promise.resolve(sb.rpc('increment_video_view', { vid: id })).catch(()=>{});
         } else vid.pause();
       });
     }, { threshold: 0.65 });
