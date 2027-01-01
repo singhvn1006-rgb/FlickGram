@@ -9,17 +9,30 @@ let muted = true, isSignup = false, curVid = null, seenIds = new Set();
 let pendingFile = null, otherUser = null, prevScreen = 'explore';
 let camStream = null, recorder = null, chunks = [], camTimer = null, camSec = 0, camFacing = 'user';
 
+// Phase 1 state
+let feedPage = 0, feedSize = 10, feedHasMore = true, feedLoading = false, feedObs = null;
+let blockedSet = new Set(), blockedLoaded = false;
+let activeVid = null, activeSince = 0;
+let pendingDeepId = new URLSearchParams(location.search).get('v');
+let reportVid = null;
+
 function banner(msg, isErr = true) {
   const b = document.getElementById('banner');
+  if (!b) return;
   b.textContent = msg;
   b.style.background = isErr ? '#b91c1c' : '#065f46';
   b.classList.add('show');
   if (!isErr) setTimeout(() => b.classList.remove('show'), 3000);
 }
-function hideBanner() { document.getElementById('banner').classList.remove('show'); }
+function hideBanner() {
+  const b = document.getElementById('banner');
+  if (b) b.classList.remove('show');
+}
 function busy(on, txt = 'Processing...') {
-  document.getElementById('busyText').textContent = txt;
-  document.getElementById('busy').classList.toggle('show', on);
+  const ov = document.getElementById('busy');
+  const tx = document.getElementById('busyText');
+  if (tx) tx.textContent = txt;
+  if (ov) ov.classList.toggle('show', on);
 }
 function myUser() {
   return currentProfile?.username || currentUser?.user_metadata?.username || currentUser?.email?.split('@')[0] || 'user';
@@ -34,6 +47,7 @@ function fmtV(n) {
 
 window.addEventListener('error', e => banner('Error: ' + e.message));
 window.addEventListener('unhandledrejection', e => banner('Error: ' + (e.reason?.message || e.reason)));
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushWatch(); });
 
 let fbTried = false;
 function boot() {
@@ -58,6 +72,7 @@ async function init() {
     if (session?.user) {
       currentUser = session.user;
       await ensureProfile();
+      await loadBlocked();
       hideBanner();
       go('feed');
     } else {
@@ -82,6 +97,16 @@ async function ensureProfile() {
   currentProfile = ins || { id: currentUser.id, username: un, display_name: un, bio: '✨ Flickgram creator' };
 }
 
+async function loadBlocked() {
+  blockedSet = new Set();
+  if (!currentUser) { blockedLoaded = true; return; }
+  try {
+    const { data } = await sb.from('blocks').select('blocked_username').eq('blocker_id', currentUser.id);
+    (data || []).forEach(b => blockedSet.add(b.blocked_username));
+  } catch(e) {}
+  blockedLoaded = true;
+}
+
 function go(name) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   const el = document.getElementById(name);
@@ -90,10 +115,20 @@ function go(name) {
     const nav = document.getElementById('nav_' + n);
     if (nav) nav.classList.toggle('active', n === name);
   });
-  if (name === 'feed') loadFeed();
+  if (name === 'feed') { loadFeed(true); bindFeedScroll(); }
   if (name === 'explore') loadExplore();
   if (name === 'profile') loadMyProfile();
   if (name === 'upload') resetUpload();
+}
+
+function bindFeedScroll() {
+  const el = document.getElementById('feedScroll');
+  if (!el || el.dataset.bound) return;
+  el.dataset.bound = '1';
+  el.addEventListener('scroll', () => {
+    if (feedLoading || !feedHasMore) return;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 700) loadFeed(false);
+  }, { passive: true });
 }
 
 function toggleAuth() {
@@ -128,6 +163,7 @@ async function handleAuth() {
         currentUser = li.data.user;
       } else currentUser = data.user;
       await ensureProfile();
+      await loadBlocked();
       btn.disabled = false; btn.textContent = old;
       hideBanner(); banner('Welcome to Flickgram! 🎉', false);
       go('feed');
@@ -136,6 +172,7 @@ async function handleAuth() {
       if (error) { banner('Login Error: ' + error.message); btn.disabled = false; btn.textContent = old; return; }
       currentUser = data.user;
       await ensureProfile();
+      await loadBlocked();
       btn.disabled = false; btn.textContent = old;
       hideBanner();
       go('feed');
@@ -151,131 +188,236 @@ async function logout() {
   location.href = location.origin + location.pathname;
 }
 
-/* ================= FEED ================= */
+/* ================= FEED (Pagination + Deep link + Watch time) ================= */
 function switchFeed(tab) {
   feedTab = tab;
   document.getElementById('tabFollowing').classList.toggle('active', tab === 'following');
   document.getElementById('tabForYou').classList.toggle('active', tab === 'foryou');
-  loadFeed();
+  loadFeed(true);
 }
 
-async function loadFeed() {
+function flushWatch() {
+  if (activeVid && activeSince) {
+    const secs = Math.round((Date.now() - activeSince) / 1000);
+    const id = activeVid;
+    activeVid = null; activeSince = 0;
+    if (secs >= 2) {
+      Promise.resolve(sb.rpc('add_watch_time', { vid: id, secs: Math.min(secs, 60) })).catch(()=>{});
+    }
+  }
+}
+
+async function loadFeed(reset = true) {
   if (!sb) return;
   const box = document.getElementById('feedScroll');
+  if (!blockedLoaded && currentUser) await loadBlocked();
+
+  if (reset) {
+    flushWatch();
+    feedPage = 0; feedHasMore = true; feedLoading = false;
+    videos = [];
+    box.innerHTML = '';
+    if (feedObs) { feedObs.disconnect(); feedObs = null; }
+  }
+  if (feedLoading || !feedHasMore) return;
+  feedLoading = true;
+
   try {
-    const { data: vids, error } = await sb.from('videos').select('*').order('created_at', { ascending: false });
+    let query = sb.from('videos').select('*').order('created_at', { ascending: false });
+    if (feedTab === 'following') {
+      if (!followingList.length) {
+        const { data: fol } = await sb.from('follows').select('following_username').eq('follower_id', currentUser.id);
+        followingList = (fol || []).map(f => f.following_username);
+      }
+      if (!followingList.length) {
+        feedLoading = false; feedHasMore = false;
+        if (reset) box.innerHTML = `<div class="empty"><div style="font-size:38px">👥</div><div>Abhi aap kisi ko follow nahi karte.</div><button onclick="switchFeed('foryou')">For You dekho</button></div>`;
+        return;
+      }
+      query = query.in('username', followingList);
+    }
+
+    const from = feedPage * feedSize;
+    const to = from + feedSize - 1;
+    const { data, error } = await query.range(from, to);
     if (error) banner('Videos Load Error: ' + error.message);
-    videos = vids || [];
-    if (currentUser) {
+    const raw = data || [];
+
+    if (currentUser && feedTab !== 'following') {
       const { data: fol } = await sb.from('follows').select('following_username').eq('follower_id', currentUser.id);
       followingList = (fol || []).map(f => f.following_username);
     }
-    let list = feedTab === 'following' ? videos.filter(v => followingList.includes(v.username)) : videos;
-    if (!list.length) {
-      box.innerHTML = `<div class="empty"><div style="font-size:38px">🎬</div><div>Koi video nahi mili. Create (+) se upload karein!</div><button onclick="go('upload')">Create Video</button></div>`;
-      return;
-    }
-    const ids = list.map(v => v.id);
-    const [lr, cr] = await Promise.all([
-      sb.from('likes').select('*').in('video_id', ids),
-      sb.from('comments').select('*').in('video_id', ids)
-    ]);
-    likesMap = {}; commentsMap = {};
-    (lr.data || []).forEach(l => (likesMap[l.video_id] ||= []).push(l.user_id));
-    (cr.data || []).forEach(c => (commentsMap[c.video_id] ||= []).push(c));
 
-    box.innerHTML = '';
-    list.forEach((v, i) => {
-      const card = document.createElement('div');
-      card.className = 'vcard';
-      card.dataset.id = v.id;
-      const liked = (likesMap[v.id] || []).includes(currentUser?.id);
-      const lc = (likesMap[v.id] || []).length;
-      const cc = (commentsMap[v.id] || []).length;
-      const isF = followingList.includes(v.username);
-      const own = v.username === myUser();
-      const cap = esc(v.caption).replace(/(#[\w]+)/g, '<span class="tag">$1</span>');
+    let pageVids = raw.filter(v => !blockedSet.has(v.username));
 
-      card.innerHTML = `
-        <div class="vfallback">Loading video…</div>
-        <video src="${v.video_url}" loop muted playsinline preload="${i < 2 ? 'auto' : 'metadata'}"></video>
-        <button class="mute" onclick="event.stopPropagation();toggleMute(this)">${muted ? '🔇' : '🔊'}</button>
-        <div class="cicon">▶️</div>
-        <div class="ov-right">
-          <div class="av-wrap">
-            <div class="av" onclick="event.stopPropagation();openUser('${esc(v.username)}')">${(v.username || 'U')[0].toUpperCase()}</div>
-            ${own ? '' : `<div class="fplus ${isF ? 'following' : ''}" onclick="event.stopPropagation();toggleFollow('${esc(v.username)}')">${isF ? '✓' : '+'}</div>`}
-          </div>
-          <div class="act ${liked ? 'liked' : ''}" onclick="event.stopPropagation();toggleLike('${v.id}')">
-            <div class="ic">${liked ? '❤️' : '🤍'}</div><div>${lc}</div>
-          </div>
-          <div class="act" onclick="event.stopPropagation();openComments('${v.id}')">
-            <div class="ic">💬</div><div>${cc}</div>
-          </div>
-          <div class="act" onclick="event.stopPropagation();shareVideo('${v.id}')">
-            <div class="ic">↗️</div><div>Share</div>
-          </div>
-          ${own
-            ? `<div class="act" onclick="event.stopPropagation();deleteVideo('${v.id}')"><div class="ic">🗑️</div><div>Delete</div></div>`
-            : `<div class="act" onclick="event.stopPropagation();reportVideo('${v.id}')"><div class="ic">🚩</div><div>Report</div></div>`}
-        </div>
-        <div class="ov-bottom">
-          <div class="uname" onclick="event.stopPropagation();openUser('${esc(v.username)}')">@${esc(v.username)}</div>
-          <div class="cap">${cap}</div>
-          <div class="vline">👁️ ${fmtV(v.views)} views</div>
-        </div>
-        <div class="pwrap"><div class="pfill"></div></div>
-      `;
+    if (pageVids.length) {
+      const ids = pageVids.map(v => v.id);
+      const [lr, cr] = await Promise.all([
+        sb.from('likes').select('*').in('video_id', ids),
+        sb.from('comments').select('*').in('video_id', ids)
+      ]);
+      (lr.data || []).forEach(l => (likesMap[l.video_id] ||= []).push(l.user_id));
+      (cr.data || []).forEach(c => { if (!blockedSet.has(c.username)) (commentsMap[c.video_id] ||= []).push(c); });
 
-      const vid = card.querySelector('video');
-      const fb = card.querySelector('.vfallback');
-      const fill = card.querySelector('.pfill');
-      const ci = card.querySelector('.cicon');
-      vid.muted = muted;
-      vid.onloadeddata = () => fb.style.display = 'none';
-      vid.onerror = () => fb.textContent = 'Video load nahi hua';
-      vid.ontimeupdate = () => { if (vid.duration) fill.style.width = (vid.currentTime / vid.duration * 100) + '%'; };
-
-      let lt = 0;
-      card.onclick = e => {
-        const now = Date.now();
-        if (now - lt < 280) {
-          dblLike(v.id, e.clientX - card.getBoundingClientRect().left, e.clientY - card.getBoundingClientRect().top);
-          lt = 0;
-        } else {
-          lt = now;
-          setTimeout(() => {
-            if (lt === now) {
-              if (vid.paused) { vid.play().catch(()=>{}); ci.textContent = '▶️'; ci.classList.add('show'); setTimeout(()=>ci.classList.remove('show'), 400); }
-              else { vid.pause(); ci.textContent = '⏸️'; ci.classList.add('show'); setTimeout(()=>ci.classList.remove('show'), 400); }
+      if (!feedObs) {
+        feedObs = new IntersectionObserver(entries => {
+          entries.forEach(en => {
+            const vidEl = en.target.querySelector('video');
+            if (!vidEl) return;
+            const id = en.target.dataset.id;
+            if (en.isIntersecting) {
+              if (activeVid && activeVid !== id) flushWatch();
+              vidEl.muted = muted;
+              vidEl.play().catch(()=>{});
+              if (activeVid !== id) { activeVid = id; activeSince = Date.now(); }
+              if (!seenIds.has(id)) {
+                seenIds.add(id);
+                Promise.resolve(sb.rpc('increment_video_view', { vid: id })).catch(()=>{});
+              }
+            } else {
+              vidEl.pause();
+              if (activeVid === id) flushWatch();
             }
-          }, 290);
-        }
-      };
-      box.appendChild(card);
-    });
+          });
+        }, { threshold: 0.65 });
+      }
 
-    const obs = new IntersectionObserver(entries => {
-      entries.forEach(en => {
-        const vid = en.target.querySelector('video');
-        if (!vid) return;
-        if (en.isIntersecting) {
-          vid.muted = muted;
-          vid.play().catch(()=>{});
-          const id = en.target.dataset.id;
-          if (!seenIds.has(id)) { seenIds.add(id); Promise.resolve(sb.rpc('increment_video_view', { vid: id })).catch(()=>{});
-        } else vid.pause();
+      pageVids.forEach((v, i) => {
+        const card = buildCard(v, videos.length + i);
+        box.appendChild(card);
+        feedObs.observe(card);
+        videos.push(v);
       });
-    }, { threshold: 0.65 });
-    box.querySelectorAll('.vcard').forEach(c => obs.observe(c));
-  } catch (e) { banner('Feed Error: ' + e.message); }
+    }
+
+    if (raw.length < feedSize) feedHasMore = false;
+    feedPage++;
+
+    if (reset && !videos.length && !feedHasMore) {
+      if (feedTab === 'following') {
+        box.innerHTML = `<div class="empty"><div style="font-size:38px">👥</div><div>Following me koi video nahi.</div><button onclick="switchFeed('foryou')">For You dekho</button></div>`;
+      } else {
+        box.innerHTML = `<div class="empty"><div style="font-size:38px">🎬</div><div>Koi video nahi mili. Create (+) se upload karein!</div><button onclick="go('upload')">Create Video</button></div>`;
+      }
+    }
+
+    if (pageVids.length === 0 && raw.length === feedSize && feedHasMore) {
+      feedLoading = false;
+      return loadFeed(false);
+    }
+
+    if (reset && pendingDeepId) {
+      const target = pendingDeepId;
+      pendingDeepId = null;
+      await handleDeepLink(target);
+    }
+  } catch (e) {
+    banner('Feed Error: ' + e.message);
+  } finally {
+    feedLoading = false;
+  }
+}
+
+async function handleDeepLink(id) {
+  try {
+    let target = videos.find(v => v.id === id);
+    if (!target) {
+      const { data } = await sb.from('videos').select('*').eq('id', id).maybeSingle();
+      if (data) {
+        target = data;
+        const box = document.getElementById('feedScroll');
+        const card = buildCard(target, videos.length);
+        box.appendChild(card);
+        if (feedObs) feedObs.observe(card);
+        videos.push(target);
+      }
+    }
+    if (target) {
+      setTimeout(() => {
+        const c = document.querySelector(`.vcard[data-id="${id}"]`);
+        if (c) c.scrollIntoView({ behavior: 'smooth' });
+      }, 400);
+    }
+  } catch(e) {}
+}
+
+function buildCard(v, idx) {
+  const card = document.createElement('div');
+  card.className = 'vcard';
+  card.dataset.id = v.id;
+
+  const liked = (likesMap[v.id] || []).includes(currentUser?.id);
+  const lc = (likesMap[v.id] || []).length;
+  const cc = (commentsMap[v.id] || []).length;
+  const isF = followingList.includes(v.username);
+  const own = v.username === myUser();
+  const cap = esc(v.caption).replace(/(#[\w]+)/g, '<span class="tag">$1</span>');
+
+  card.innerHTML = `
+    <div class="vfallback">Loading video…</div>
+    <video src="${v.video_url}" loop muted playsinline preload="${idx < 2 ? 'auto' : 'metadata'}"></video>
+    <button class="mute" onclick="event.stopPropagation();toggleMute(this)">${muted ? '🔇' : '🔊'}</button>
+    <div class="cicon">▶️</div>
+    <div class="ov-right">
+      <div class="av-wrap">
+        <div class="av" onclick="event.stopPropagation();openUser('${esc(v.username)}')">${(v.username || 'U')[0].toUpperCase()}</div>
+        ${own ? '' : `<div class="fplus ${isF ? 'following' : ''}" onclick="event.stopPropagation();toggleFollow('${esc(v.username)}')">${isF ? '✓' : '+'}</div>`}
+      </div>
+      <div class="act ${liked ? 'liked' : ''}" onclick="event.stopPropagation();toggleLike('${v.id}')">
+        <div class="ic">${liked ? '❤️' : '🤍'}</div><div>${lc}</div>
+      </div>
+      <div class="act" onclick="event.stopPropagation();openComments('${v.id}')">
+        <div class="ic">💬</div><div>${cc}</div>
+      </div>
+      <div class="act" onclick="event.stopPropagation();shareVideo('${v.id}')">
+        <div class="ic">↗️</div><div>Share</div>
+      </div>
+      ${own
+        ? `<div class="act" onclick="event.stopPropagation();deleteVideo('${v.id}')"><div class="ic">🗑️</div><div>Delete</div></div>`
+        : `<div class="act" onclick="event.stopPropagation();openReport('${v.id}')"><div class="ic">🚩</div><div>Report</div></div>`}
+    </div>
+    <div class="ov-bottom">
+      <div class="uname" onclick="event.stopPropagation();openUser('${esc(v.username)}')">@${esc(v.username)}</div>
+      <div class="cap">${cap}</div>
+      <div class="vline">👁️ ${fmtV(v.views)} views</div>
+    </div>
+    <div class="pwrap"><div class="pfill"></div></div>
+  `;
+
+  const vid = card.querySelector('video');
+  const fb = card.querySelector('.vfallback');
+  const fill = card.querySelector('.pfill');
+  const ci = card.querySelector('.cicon');
+  vid.muted = muted;
+  vid.onloadeddata = () => fb.style.display = 'none';
+  vid.onerror = () => fb.textContent = 'Video load nahi hua';
+  vid.ontimeupdate = () => { if (vid.duration) fill.style.width = (vid.currentTime / vid.duration * 100) + '%'; };
+
+  let lt = 0;
+  card.onclick = e => {
+    const now = Date.now();
+    if (now - lt < 280) {
+      dblLike(v.id, e.clientX - card.getBoundingClientRect().left, e.clientY - card.getBoundingClientRect().top);
+      lt = 0;
+    } else {
+      lt = now;
+      setTimeout(() => {
+        if (lt === now) {
+          if (vid.paused) { vid.play().catch(()=>{}); ci.textContent = '▶️'; ci.classList.add('show'); setTimeout(()=>ci.classList.remove('show'), 400); }
+          else { vid.pause(); ci.textContent = '⏸️'; ci.classList.add('show'); setTimeout(()=>ci.classList.remove('show'), 400); }
+        }
+      }, 290);
+    }
+  };
+
+  return card;
 }
 
 async function dblLike(id, x, y) {
   if (!currentUser) return;
   if (!(likesMap[id] || []).includes(currentUser.id)) {
     await sb.from('likes').insert({ video_id: id, user_id: currentUser.id });
-    await loadFeed();
+    await loadFeed(true);
   }
   const c = document.querySelector(`.vcard[data-id="${id}"]`);
   if (c) {
@@ -285,7 +427,7 @@ async function dblLike(id, x, y) {
     c.appendChild(h); setTimeout(() => h.remove(), 700);
   }
 }
-function toggleMute(btn) {
+function toggleMute() {
   muted = !muted;
   document.querySelectorAll('.vcard video').forEach(v => v.muted = muted);
   document.querySelectorAll('.mute').forEach(b => b.textContent = muted ? '🔇' : '🔊');
@@ -295,14 +437,14 @@ async function toggleLike(id) {
   if ((likesMap[id] || []).includes(currentUser.id))
     await sb.from('likes').delete().eq('video_id', id).eq('user_id', currentUser.id);
   else await sb.from('likes').insert({ video_id: id, user_id: currentUser.id });
-  await loadFeed();
+  await loadFeed(true);
 }
 async function toggleFollow(un) {
   if (!currentUser || un === myUser()) return;
   if (followingList.includes(un))
     await sb.from('follows').delete().eq('follower_id', currentUser.id).eq('following_username', un);
   else await sb.from('follows').insert({ follower_id: currentUser.id, following_username: un });
-  await loadFeed();
+  await loadFeed(true);
 }
 async function deleteVideo(id) {
   if (!confirm('Video delete karein?')) return;
@@ -310,17 +452,44 @@ async function deleteVideo(id) {
   busy(true, 'Deleting...');
   await sb.from('videos').delete().eq('id', id).eq('user_id', currentUser.id);
   const m = '/storage/v1/object/public/videos/';
+  const paths = [];
   if (v?.video_url?.includes(m)) {
     const p = v.video_url.split(m)[1];
-    if (p) await sb.storage.from('videos').remove([p]);
+    if (p) paths.push(p);
   }
-  busy(false); banner('Video deleted', false); loadFeed();
+  if (v?.thumbnail_url?.includes(m)) {
+    const p = v.thumbnail_url.split(m)[1];
+    if (p) paths.push(p);
+  }
+  if (paths.length) await sb.storage.from('videos').remove(paths);
+  busy(false); banner('Video deleted', false); loadFeed(true);
 }
-function reportVideo() { const r = prompt('Report reason:', 'spam'); if (r) banner('Report darj ho gayi', false); }
 function shareVideo(id) {
   const url = location.origin + location.pathname + '?v=' + id;
   if (navigator.share) navigator.share({ title: 'Flickgram', text: 'Check this!', url }).catch(()=>{});
   else { navigator.clipboard?.writeText(url); banner('Link copied!', false); }
+}
+
+/* ================= REPORT ================= */
+function openReport(id) {
+  reportVid = id;
+  document.getElementById('reportSheet').classList.add('active');
+}
+function closeReport() {
+  document.getElementById('reportSheet').classList.remove('active');
+  reportVid = null;
+}
+async function submitReport(reason) {
+  if (!reportVid || !currentUser) return;
+  const vid = reportVid;
+  closeReport();
+  const { error } = await sb.from('reports').insert({ video_id: vid, reporter_id: currentUser.id, reason });
+  if (error) {
+    if (error.code === '23505') banner('Aap is video ko pehle report kar chuke hain', false);
+    else banner('Report Error: ' + error.message);
+  } else {
+    banner('Report submit ho gayi — dhanyavaad', false);
+  }
 }
 
 /* ================= COMMENTS ================= */
@@ -335,7 +504,7 @@ function closeComments() {
 }
 function renderComments() {
   const list = document.getElementById('commentsList');
-  const cs = commentsMap[curVid] || [];
+  const cs = (commentsMap[curVid] || []).filter(c => !blockedSet.has(c.username));
   document.getElementById('commentCount').textContent = `Comments (${cs.length})`;
   list.innerHTML = cs.length
     ? cs.map(c => `<div class="citem"><div class="cav">${(c.username||'U')[0].toUpperCase()}</div><div><div class="cname">@${esc(c.username)}</div><div class="ctext">${esc(c.text)}</div></div></div>`).join('')
@@ -346,10 +515,10 @@ async function postComment() {
   const t = inp.value.trim();
   if (!t || !curVid || !currentUser) return;
   await sb.from('comments').insert({ video_id: curVid, user_id: currentUser.id, username: myUser(), text: t });
-  inp.value = ''; await loadFeed(); renderComments();
+  inp.value = ''; await loadFeed(true); renderComments();
 }
 
-/* ================= EXPLORE + USERS ================= */
+/* ================= EXPLORE ================= */
 let exTimer = null;
 function debounceExplore() { clearTimeout(exTimer); exTimer = setTimeout(loadExplore, 300); }
 function setTag(t, el) {
@@ -358,8 +527,14 @@ function setTag(t, el) {
   if (el) el.classList.add('active');
   loadExplore();
 }
+function thumbOrVideo(v) {
+  return v.thumbnail_url
+    ? `<img src="${v.thumbnail_url}" loading="lazy" />`
+    : `<video src="${v.video_url}" muted playsinline preload="metadata"></video>`;
+}
 async function loadExplore() {
   if (!sb) return;
+  if (!blockedLoaded && currentUser) await loadBlocked();
   const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
   const tag = exploreTag.toLowerCase();
   const uSec = document.getElementById('usersSection');
@@ -367,11 +542,12 @@ async function loadExplore() {
   try {
     const [pr, vr] = await Promise.all([
       sb.from('profiles').select('*').limit(200),
-      sb.from('videos').select('*').order('created_at', { ascending: false })
+      sb.from('videos').select('*').order('created_at', { ascending: false }).limit(100)
     ]);
     const profs = pr.data || [], vids = vr.data || [];
     let us = profs.filter(p => {
       const un = (p.username || '').toLowerCase(), dn = (p.display_name || '').toLowerCase();
+      if (blockedSet.has(un)) return false;
       return !q ? un !== myUser().toLowerCase() : (un.includes(q) || dn.includes(q));
     });
     us.sort((a, b) => ((a.username||'').toLowerCase().startsWith(q) ? 0 : 1) - ((b.username||'').toLowerCase().startsWith(q) ? 0 : 1));
@@ -386,25 +562,33 @@ async function loadExplore() {
       : (q ? `<div class="sec-title">Users</div><p style="color:#666;font-size:13px;">Koi user nahi mila</p>` : '');
 
     const list = vids.filter(v => {
+      if (blockedSet.has(v.username)) return false;
       const txt = ((v.caption || '') + ' ' + (v.username || '')).toLowerCase();
       return (!q || txt.includes(q)) && (!tag || txt.includes(tag));
     });
     grid.innerHTML = list.length
-      ? list.map(v => `<div class="ex-item" onclick="openFromExplore('${v.id}')"><video src="${v.video_url}" muted playsinline preload="metadata"></video><div class="vw">▶ ${fmtV(v.views)}</div></div>`).join('')
+      ? list.map(v => `<div class="ex-item" onclick="openFromExplore('${v.id}')">${thumbOrVideo(v)}<div class="vw">▶ ${fmtV(v.views)}</div></div>`).join('')
       : '<p style="grid-column:1/-1;color:#666;text-align:center;padding:28px;">Koi video nahi mili</p>';
   } catch (e) { banner('Explore Error: ' + e.message); }
 }
 function openFromExplore(id) {
+  feedTab = 'foryou';
+  document.getElementById('tabFollowing').classList.remove('active');
+  document.getElementById('tabForYou').classList.add('active');
+  pendingDeepId = id;
   go('feed');
-  switchFeed('foryou');
-  setTimeout(() => {
-    const c = document.querySelector(`.vcard[data-id="${id}"]`);
-    if (c) c.scrollIntoView({ behavior: 'smooth' });
-  }, 500);
 }
 
-/* ================= OTHER USER PROFILE ================= */
+/* ================= OTHER USER PROFILE + BLOCK ================= */
 function backOther() { go(prevScreen); }
+function updateBlockBtn(un) {
+  const b = document.getElementById('opBlockBtn');
+  if (!b) return;
+  const bl = blockedSet.has(un);
+  b.textContent = bl ? 'Unblock' : 'Block';
+  b.style.background = bl ? '#7f1d1d' : '#242424';
+  b.style.color = '#fff';
+}
 async function openUser(un) {
   if (!un || !sb) return;
   if (un === myUser()) { go('profile'); return; }
@@ -418,6 +602,7 @@ async function openUser(un) {
   document.getElementById('opHandle').textContent = '@' + un;
   document.getElementById('opBio').textContent = 'Loading...';
   document.getElementById('opGrid').innerHTML = '';
+  updateBlockBtn(un);
 
   try {
     const pr = await sb.from('profiles').select('*').eq('username', un).maybeSingle();
@@ -441,10 +626,11 @@ async function openUser(un) {
     const btn = document.getElementById('opFollowBtn');
     btn.textContent = isF ? 'Following ✓' : 'Follow';
     btn.style.background = isF ? '#242424' : '#ff0050';
+    updateBlockBtn(un);
 
     const grid = document.getElementById('opGrid');
     grid.innerHTML = posts.length
-      ? posts.map(v => `<div class="gitem" onclick="openFromExplore('${v.id}')"><video src="${v.video_url}" muted playsinline preload="metadata"></video></div>`).join('')
+      ? posts.map(v => `<div class="gitem" onclick="openFromExplore('${v.id}')">${thumbOrVideo(v)}</div>`).join('')
       : '<p style="grid-column:1/-1;color:#666;text-align:center;padding:36px;">No posts yet</p>';
   } catch (e) { banner('Profile Error: ' + e.message); }
 }
@@ -455,8 +641,21 @@ async function toggleFollowOther() {
   else await sb.from('follows').insert({ follower_id: currentUser.id, following_username: otherUser });
   await openUser(otherUser);
 }
+async function toggleBlockOther() {
+  if (!otherUser || !currentUser) return;
+  if (blockedSet.has(otherUser)) {
+    await sb.from('blocks').delete().eq('blocker_id', currentUser.id).eq('blocked_username', otherUser);
+    blockedSet.delete(otherUser);
+    banner('User unblocked', false);
+  } else {
+    await sb.from('blocks').insert({ blocker_id: currentUser.id, blocked_username: otherUser });
+    blockedSet.add(otherUser);
+    banner('User blocked — unki videos aapko nahi dikhengi', false);
+  }
+  updateBlockBtn(otherUser);
+}
 
-/* ================= UPLOAD & CAMERA (HD) ================= */
+/* ================= UPLOAD (HD + Thumbnail) ================= */
 function resetUpload() {
   pendingFile = null;
   document.getElementById('videoFile').value = '';
@@ -479,47 +678,27 @@ function setFile(f) {
 }
 
 function getMime() {
-  const arr = [
-    'video/mp4;codecs=h264,aac',
-    'video/mp4',
-    'video/webm;codecs=vp8,opus',
-    'video/webm'
-  ];
+  const arr = ['video/mp4;codecs=h264,aac','video/mp4','video/webm;codecs=vp8,opus','video/webm'];
   for (const t of arr) if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
   return '';
 }
 
-/* HD compression: skip under 10MB, otherwise 720p @ 2.5Mbps 30fps */
 async function compress(file) {
   if (file.size <= 10 * 1024 * 1024) return file;
   return new Promise(res => {
     const v = document.createElement('video');
-    v.muted = true;
-    v.playsInline = true;
-    v.src = URL.createObjectURL(file);
-
+    v.muted = true; v.playsInline = true; v.src = URL.createObjectURL(file);
     v.onloadedmetadata = () => {
       const maxDim = 720;
       const sc = Math.min(1, maxDim / Math.max(v.videoWidth, v.videoHeight));
       const w = Math.max(2, Math.round(v.videoWidth * sc));
       const h = Math.max(2, Math.round(v.videoHeight * sc));
-
-      const c = document.createElement('canvas');
-      c.width = w; c.height = h;
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d');
       const st = c.captureStream(30);
-
-      if (v.captureStream) {
-        v.captureStream().getAudioTracks().forEach(t => st.addTrack(t));
-      }
-
+      if (v.captureStream) v.captureStream().getAudioTracks().forEach(t => st.addTrack(t));
       const m = getMime();
-      const rec = new MediaRecorder(st, {
-        mimeType: m || undefined,
-        videoBitsPerSecond: 2500000,
-        audioBitsPerSecond: 128000
-      });
-
+      const rec = new MediaRecorder(st, { mimeType: m || undefined, videoBitsPerSecond: 2500000, audioBitsPerSecond: 128000 });
       const ch = [];
       rec.ondataavailable = e => { if (e.data.size) ch.push(e.data); };
       rec.onstop = () => {
@@ -528,19 +707,40 @@ async function compress(file) {
         const ext = (m || '').includes('mp4') ? 'mp4' : 'webm';
         res(new File([b], 'vid_' + Date.now() + '.' + ext, { type: b.type }));
       };
-
-      rec.start();
-      v.play().catch(()=>{});
-
+      rec.start(); v.play().catch(()=>{});
       const dr = () => {
         if (v.ended) { try { rec.stop(); } catch(e){} return; }
-        ctx.drawImage(v, 0, 0, w, h);
-        requestAnimationFrame(dr);
+        ctx.drawImage(v, 0, 0, w, h); requestAnimationFrame(dr);
       };
       v.onended = () => { try { rec.stop(); } catch(e){} };
       dr();
     };
     v.onerror = () => res(file);
+  });
+}
+
+function makeThumb(file) {
+  return new Promise(resolve => {
+    let done = false;
+    const finish = b => { if (done) return; done = true; try { URL.revokeObjectURL(v.src); } catch(e){} resolve(b); };
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'metadata';
+    v.src = URL.createObjectURL(file);
+    const timer = setTimeout(() => finish(null), 5000);
+    v.onloadedmetadata = () => {
+      try { v.currentTime = Math.min(0.7, Math.max(0, (v.duration || 1) * 0.25)); } catch(e) {}
+    };
+    v.onseeked = () => {
+      try {
+        clearTimeout(timer);
+        const w = Math.min(480, v.videoWidth || 480);
+        const h = Math.round((v.videoHeight || 854) * (w / (v.videoWidth || 480))) || 854;
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        c.toBlob(b => finish(b), 'image/jpeg', 0.75);
+      } catch(e) { clearTimeout(timer); finish(null); }
+    };
+    v.onerror = () => { clearTimeout(timer); finish(null); };
   });
 }
 
@@ -573,32 +773,21 @@ function closeCam() {
 function toggleRec() {
   const b = document.getElementById('recBtn');
   if (recorder?.state === 'recording') {
-    recorder.stop();
-    b.classList.remove('recording');
-    clearInterval(camTimer);
+    recorder.stop(); b.classList.remove('recording'); clearInterval(camTimer);
   } else {
     if (!camStream) return;
     chunks = [];
     const m = getMime();
-    recorder = new MediaRecorder(camStream, m ? {
-      mimeType: m,
-      videoBitsPerSecond: 2500000,
-      audioBitsPerSecond: 128000
-    } : { videoBitsPerSecond: 2500000 });
-
+    recorder = new MediaRecorder(camStream, m ? { mimeType: m, videoBitsPerSecond: 2500000, audioBitsPerSecond: 128000 } : { videoBitsPerSecond: 2500000 });
     recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
     recorder.onstop = () => {
       const um = recorder.mimeType || m || 'video/webm';
       const b2 = new Blob(chunks, { type: um });
       const ext = um.includes('mp4') ? 'mp4' : 'webm';
       const f = new File([b2], 'rec_' + Date.now() + '.' + ext, { type: b2.type });
-      closeCam();
-      go('upload');
-      setFile(f);
+      closeCam(); go('upload'); setFile(f);
     };
-
-    recorder.start();
-    b.classList.add('recording');
+    recorder.start(); b.classList.add('recording');
     camSec = 0;
     camTimer = setInterval(() => {
       camSec++;
@@ -617,19 +806,39 @@ async function publishVideo() {
       busy(true, 'Compressing HD video...');
       pendingFile = await compress(pendingFile);
     }
+
+    busy(true, 'Creating thumbnail...');
+    let thumbBlob = null;
+    try { thumbBlob = await makeThumb(pendingFile); } catch(e) {}
+
     busy(true, 'Uploading HD video...');
     const ext = pendingFile.name.split('.').pop() || 'webm';
     const path = `${currentUser.id}/${Date.now()}.${ext}`;
     const { error: ue } = await sb.storage.from('videos').upload(path, pendingFile);
     if (ue) { busy(false); banner('Upload fail: ' + ue.message); btn.disabled = false; btn.textContent = 'Post'; return; }
     const { data: { publicUrl } } = sb.storage.from('videos').getPublicUrl(path);
+
+    let thumbUrl = null;
+    if (thumbBlob) {
+      try {
+        const tp = `${currentUser.id}/thumb_${Date.now()}.jpg`;
+        const { error: te } = await sb.storage.from('videos').upload(tp, thumbBlob, { contentType: 'image/jpeg' });
+        if (!te) thumbUrl = sb.storage.from('videos').getPublicUrl(tp).data.publicUrl;
+      } catch(e) {}
+    }
+
     const { error: de } = await sb.from('videos').insert({
-      user_id: currentUser.id, username: myUser(),
+      user_id: currentUser.id,
+      username: myUser(),
       caption: document.getElementById('captionInput').value.trim(),
-      video_url: publicUrl
+      video_url: publicUrl,
+      thumbnail_url: thumbUrl
     });
     if (de) { busy(false); banner('DB Error: ' + de.message); btn.disabled = false; btn.textContent = 'Post'; return; }
-    busy(false); resetUpload(); hideBanner(); banner('Video uploaded! 🎉', false); go('feed');
+
+    busy(false); resetUpload(); hideBanner();
+    banner('Video uploaded! 🎉', false);
+    go('feed');
   } catch (e) {
     busy(false); banner('Upload Error: ' + e.message);
     btn.disabled = false; btn.textContent = 'Post';
@@ -670,7 +879,7 @@ async function loadMyProfile() {
   }
   const grid = document.getElementById('myGrid');
   grid.innerHTML = list.length
-    ? list.map(v => `<div class="gitem" onclick="openFromExplore('${v.id}')"><video src="${v.video_url}" muted playsinline preload="metadata"></video></div>`).join('')
+    ? list.map(v => `<div class="gitem" onclick="openFromExplore('${v.id}')">${thumbOrVideo(v)}</div>`).join('')
     : `<p style="grid-column:1/-1;color:#666;text-align:center;padding:36px;">${profileTab === 'posts' ? 'No posts yet' : 'No liked videos yet'}</p>`;
 }
 function openEdit() {
