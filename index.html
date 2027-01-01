@@ -81,7 +81,10 @@
         </div>
       </div>
       <div class="pbio" id="opBio">✨ Flickgram creator</div>
-      <div class="pactions"><button id="opFollowBtn" onclick="toggleFollowOther()">Follow</button></div>
+      <div class="pactions">
+  <button id="opFollowBtn" onclick="toggleFollowOther()">Follow</button>
+  <button id="opBlockBtn" onclick="toggleBlockOther()">Block</button>
+</div>
       <div class="pgrid" id="opGrid"></div>
     </div>
     <div class="bnav">
@@ -186,6 +189,20 @@
         <button class="bcancel" onclick="closeEdit()">Cancel</button>
         <button class="bsave" onclick="saveEdit()">Save</button>
       </div>
+      <!-- REPORT SHEET -->
+<div class="sheet" id="reportSheet">
+  <div class="sbox2">
+    <h3>Report Video</h3>
+    <button class="rbtn" onclick="submitReport('spam')">Spam</button>
+    <button class="rbtn" onclick="submitReport('abusive')">Abusive / Harassment</button>
+    <button class="rbtn" onclick="submitReport('nudity')">Nudity / Sexual</button>
+    <button class="rbtn" onclick="submitReport('violence')">Violence</button>
+    <button class="rbtn" onclick="submitReport('other')">Other</button>
+    <div class="row" style="margin-top:8px">
+      <button class="bcancel" onclick="closeReport()">Cancel</button>
+    </div>
+  </div>
+</div>
     </div>
   </div>
 
