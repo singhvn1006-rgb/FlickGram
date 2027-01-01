@@ -896,6 +896,60 @@ async function saveEdit() {
   if (error) { banner('Save Error: ' + error.message); return; }
   await ensureProfile(); closeEdit(); loadMyProfile();
 }
+/* ================= FOLLOWERS / FOLLOWING LIST ================= */
+async function openFollowList(username, type) {
+  if (!username || !sb) return;
+  document.getElementById('followListTitle').textContent =
+    '@' + username + ' • ' + (type === 'followers' ? 'Followers' : 'Following');
+  const body = document.getElementById('followListBody');
+  body.innerHTML = '<p style="color:#888;text-align:center;padding:20px;">Loading...</p>';
+  document.getElementById('followListSheet').classList.add('active');
 
+  try {
+    let profiles = [];
+    if (type === 'followers') {
+      const { data: rows } = await sb.from('follows').select('follower_id').eq('following_username', username);
+      const ids = (rows || []).map(r => r.follower_id);
+      if (ids.length) {
+        const { data: profs } = await sb.from('profiles').select('*').in('id', ids);
+        profiles = profs || [];
+      }
+    } else {
+      const { data: profData } = await sb.from('profiles').select('id').eq('username', username).maybeSingle();
+      const targetId = profData?.id;
+      if (targetId) {
+        const { data: rows } = await sb.from('follows').select('following_username').eq('follower_id', targetId);
+        const unames = (rows || []).map(r => r.following_username);
+        if (unames.length) {
+          const { data: profs } = await sb.from('profiles').select('*').in('username', unames);
+          profiles = profs || [];
+        }
+      }
+    }
+
+    profiles = profiles.filter(p => !blockedSet.has(p.username));
+
+    if (!profiles.length) {
+      body.innerHTML = '<p style="color:#666;text-align:center;padding:24px;">कोई यूज़र नहीं मिला</p>';
+      return;
+    }
+
+    body.innerHTML = profiles.map(u => `
+      <div class="urow" onclick="closeFollowList(); openUser('${esc(u.username)}')">
+        <div class="uav">${(u.username || 'U')[0].toUpperCase()}</div>
+        <div class="uinfo">
+          <div class="uname">${esc(u.display_name || u.username)}</div>
+          <div class="uhandle">@${esc(u.username)}</div>
+        </div>
+        <button class="ubtn">View</button>
+      </div>
+    `).join('');
+  } catch (e) {
+    body.innerHTML = '<p style="color:#f55;text-align:center;padding:20px;">Error: ' + esc(e.message) + '</p>';
+  }
+}
+function closeFollowList() {
+  document.getElementById('followListSheet').classList.remove('active');
+}
 window.addEventListener('load', boot);
 
