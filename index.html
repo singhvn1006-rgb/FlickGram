@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>Flickgram</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<link rel="stylesheet" href="style.css?v=6" />
+<link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
 <div id="banner" class="show" style="background:#333;">Flickgram loading...</div>
@@ -23,6 +23,10 @@
     <button id="authBtn" onclick="handleAuth()">Login</button>
     <p class="switch" id="authSwitch">New here? <span onclick="toggleAuth()">Create account</span></p>
     <span class="forgot-link" onclick="sendResetEmail()">Forgot password?</span>
+    <div style="margin-top:18px;font-size:11px;text-align:center">
+  <a href="/privacy.html" target="_blank" class="legal-link">Privacy Policy</a> • 
+  <a href="/terms.html" target="_blank" class="legal-link">Terms</a>
+</div>
   </div>
 
   <!-- FEED -->
@@ -62,6 +66,14 @@
       <button class="nitem" onclick="go('profile')"><span class="ni">👤</span><span>Profile</span></button>
     </div>
   </div>
+  <!-- ADMIN PANEL -->
+<div class="screen" id="admin">
+  <div class="otop">
+    <button class="oback" onclick="go('profile')">←</button>
+    <div class="otitle">🛡️ Admin Panel</div>
+  </div>
+  <div class="admin-scroll" id="adminList"></div>
+</div>
 
   <!-- NOTIFICATIONS -->
   <div class="screen" id="notifications">
@@ -126,6 +138,9 @@
       </div>
       <div class="pbio" id="myBio">✨ Flickgram creator</div>
       <div class="pactions">
+        <div style="padding:0 18px 12px;text-align:center">
+  <button id="adminBtn" style="display:none;background:#1e3a8a;border:1px solid #3b82f6;color:#bfdbfe;padding:9px 16px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer" onclick="go('admin')">🛡️ Admin Panel</button>
+</div>
         <button onclick="openEdit()">Edit Profile</button>
         <button onclick="logout()">Logout</button>
       </div>
@@ -253,6 +268,6 @@
   </div>
 
 </div>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
