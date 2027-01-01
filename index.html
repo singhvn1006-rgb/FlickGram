@@ -179,7 +179,7 @@
     <div class="cam-ctrl"><button class="rec" id="recBtn" onclick="toggleRec()"></button></div>
   </div>
 
-  <!-- EDIT PROFILE SHEET -->
+    <!-- EDIT PROFILE SHEET -->
   <div class="sheet" id="editSheet">
     <div class="sbox2">
       <h3>Edit Profile</h3>
@@ -189,24 +189,29 @@
         <button class="bcancel" onclick="closeEdit()">Cancel</button>
         <button class="bsave" onclick="saveEdit()">Save</button>
       </div>
-      <!-- REPORT SHEET -->
-<div class="sheet" id="reportSheet">
-  <div class="sbox2">
-    <h3>Report Video</h3>
-    <button class="rbtn" onclick="submitReport('spam')">Spam</button>
-    <button class="rbtn" onclick="submitReport('abusive')">Abusive / Harassment</button>
-    <button class="rbtn" onclick="submitReport('nudity')">Nudity / Sexual</button>
-    <button class="rbtn" onclick="submitReport('violence')">Violence</button>
-    <button class="rbtn" onclick="submitReport('other')">Other</button>
-    <div class="row" style="margin-top:8px">
-      <button class="bcancel" onclick="closeReport()">Cancel</button>
     </div>
   </div>
-</div>
+
+  <!-- REPORT SHEET -->
+  <div class="sheet" id="reportSheet">
+    <div class="sbox2">
+      <h3>Report Video</h3>
+      <button class="rbtn" onclick="submitReport('spam')">Spam</button>
+      <button class="rbtn" onclick="submitReport('abusive')">Abusive / Harassment</button>
+      <button class="rbtn" onclick="submitReport('nudity')">Nudity / Sexual</button>
+      <button class="rbtn" onclick="submitReport('violence')">Violence</button>
+      <button class="rbtn" onclick="submitReport('other')">Other</button>
+      <div class="row" style="margin-top:8px">
+        <button class="bcancel" onclick="closeReport()">Cancel</button>
+      </div>
     </div>
   </div>
 
 </div>
+<script src="app.js"></script>
+</body>
+</html>
+  
 <script src="app.js"></script>
 </body>
 </html>
