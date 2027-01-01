@@ -3,190 +3,13 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="theme-color" content="#000000" />
 <title>Flickgram</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<style>
-  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-  .app{position:relative;height:100dvh;width:100vw;max-width:480px;margin:0 auto;background:#000;overflow:hidden}
-  .screen{position:absolute;inset:0;display:none;flex-direction:column;height:100%}
-  .screen.active{display:flex}
-
-  #globalBanner{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#b91c1c;color:#fff;padding:10px 14px;font-size:12px;text-align:center;z-index:9999;display:none;word-break:break-word;box-shadow:0 2px 10px rgba(0,0,0,.5);pointer-events:none}
-  #globalBanner.show{display:block}
-
-  /* LOGIN */
-  #login{justify-content:center;align-items:center;padding:24px;background:linear-gradient(160deg,#0a0a0a,#1a1a2e);overflow-y:auto}
-  #login h1{font-size:38px;font-weight:800;margin-bottom:6px;background:linear-gradient(90deg,#ff0050,#00f2ea);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-  #login p{color:#888;margin-bottom:18px;font-size:13px;text-align:center}
-  #login input{width:100%;max-width:320px;padding:13px 15px;border-radius:12px;border:1px solid #333;background:#111;color:#fff;font-size:15px;margin-bottom:10px;outline:none}
-  #login input:focus{border-color:#ff0050}
-  #login button{width:100%;max-width:320px;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#ff0050,#ff2e63);color:#fff;font-size:16px;font-weight:700;cursor:pointer;margin-top:4px}
-  #login button:disabled{opacity:.6}
-  .auth-switch{margin-top:14px;color:#888;font-size:13px;text-align:center}
-  .auth-switch span{color:#ff0050;font-weight:600;cursor:pointer}
-
-  /* TOPBAR & FEED */
-  .topbar{height:48px;flex-shrink:0;display:flex;align-items:center;justify-content:center;gap:24px;background:rgba(0,0,0,.85);border-bottom:1px solid #141414;z-index:30}
-  .feed-tab{background:none;border:none;color:#777;font-size:15px;font-weight:700;position:relative;padding:6px 4px;cursor:pointer}
-  .feed-tab.active{color:#fff}
-  .feed-tab.active::after{content:'';position:absolute;bottom:-6px;left:20%;right:20%;height:2.5px;background:#fff;border-radius:2px}
-  #feed{position:relative;background:#000}
-  .feed-scroll{flex:1;min-height:0;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none}
-  .feed-scroll::-webkit-scrollbar{display:none}
-  .video-card{position:relative;height:100%;width:100%;scroll-snap-align:start;display:flex;align-items:center;justify-content:center;background:#0a0a0a;overflow:hidden}
-  .video-card video{width:100%;height:100%;object-fit:cover;background:#000}
-  .video-card::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,.3) 0%,transparent 18%,transparent 68%,rgba(0,0,0,.8) 100%)}
-  .video-fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9ca3af;font-size:14px;padding:24px;pointer-events:none;z-index:1}
-  .center-icon{position:absolute;width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s;pointer-events:none;z-index:15}
-  .center-icon.show{opacity:1}
-  .center-icon svg{width:32px;height:32px;fill:#fff}
-  .floating-heart{position:absolute;font-size:80px;pointer-events:none;z-index:40;transform:translate(-50%,-50%) scale(.5);opacity:0;animation:popHeart .7s ease forwards}
-  @keyframes popHeart{0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(-12deg)}35%{opacity:1;transform:translate(-50%,-50%) scale(1.15) rotate(6deg)}100%{opacity:0;transform:translate(-50%,-70%) scale(1.1)}}
-  .progress-wrap{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.18);z-index:12}
-  .progress-fill{height:100%;width:0%;background:#fff;transition:width .1s linear}
-  .mute-btn{position:absolute;top:14px;right:14px;width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.5);border:none;color:#fff;font-size:16px;display:flex;align-items:center;justify-content:center;z-index:20;cursor:pointer}
-  .overlay-right{position:absolute;right:10px;bottom:78px;display:flex;flex-direction:column;gap:16px;align-items:center;z-index:15}
-  .action-btn{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;user-select:none;color:#fff}
-  .action-btn svg{width:28px;height:28px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.7))}
-  .action-btn.liked svg{fill:#ff0050;color:#ff0050}
-  .action-btn .count{font-size:12px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.9)}
-  .creator-avatar-wrap{position:relative;margin-bottom:6px}
-  .creator-avatar{width:46px;height:46px;border-radius:50%;border:2px solid #fff;background:linear-gradient(135deg,#ff0050,#00f2ea);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;cursor:pointer}
-  .follow-plus{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);width:20px;height:20px;border-radius:50%;background:#ff0050;color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;border:1.5px solid #000;cursor:pointer}
-  .follow-plus.following{background:#333;font-size:11px}
-  .overlay-bottom{position:absolute;left:14px;right:76px;bottom:78px;z-index:15}
-  .overlay-bottom .username{font-weight:700;font-size:16px;margin-bottom:4px;text-shadow:0 1px 4px rgba(0,0,0,.9);cursor:pointer;display:inline-block}
-  .overlay-bottom .caption{font-size:13px;line-height:1.4;color:#f1f1f1;text-shadow:0 1px 4px rgba(0,0,0,.9)}
-  .overlay-bottom .tags{color:#60a5fa;font-weight:500}
-  .overlay-bottom .views-line{font-size:12px;color:#ddd;margin-top:4px;font-weight:600}
-  .empty-state{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#777;padding:32px;text-align:center;gap:12px}
-  .empty-state button{padding:10px 18px;border-radius:20px;border:none;background:#ff0050;color:#fff;font-weight:600}
-
-  /* BOTTOM NAV */
-  .bottom-nav{height:60px;flex-shrink:0;background:#000;display:flex;justify-content:space-around;align-items:center;border-top:1px solid #1c1c1c;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
-  .nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:none;color:#777;font-size:11px;font-weight:500;cursor:pointer;padding:4px 0}
-  .nav-item svg{width:23px;height:23px;fill:currentColor}
-  .nav-item.active{color:#fff}
-  .nav-item.upload .plus-box{width:44px;height:28px;border-radius:8px;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;box-shadow:2px 2px 0 #ff0050,-2px -2px 0 #00f2ea}
-  .nav-item.upload .plus-box svg{width:18px;height:18px;fill:#000}
-
-  /* COMMENTS MODAL */
-  .modal{position:absolute;inset:0;background:rgba(0,0,0,.68);display:none;align-items:flex-end;z-index:200}
-  .modal.active{display:flex}
-  .modal-content{width:100%;height:72%;background:#121212;border-radius:20px 20px 0 0;display:flex;flex-direction:column}
-  .modal-header{padding:14px 16px;border-bottom:1px solid #222;display:flex;justify-content:space-between;align-items:center}
-  .modal-header button{background:none;border:none;color:#fff;font-size:26px}
-  .comments-list{flex:1;overflow-y:auto;padding:14px 16px}
-  .comment-item{display:flex;gap:10px;margin-bottom:16px;align-items:flex-start}
-  .comment-avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#ff0050,#00f2ea);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
-  .comment-body{flex:1}
-  .comment-body .name{font-weight:700;color:#eee;font-size:13px}
-  .comment-body .text{font-size:13px;color:#ddd;margin-top:2px}
-  .comment-input-row{padding:10px 12px;border-top:1px solid #222;display:flex;gap:8px}
-  .comment-input-row input{flex:1;padding:12px 14px;border-radius:24px;border:1px solid #333;background:#1a1a1a;color:#fff;outline:none;font-size:14px}
-  .comment-input-row button{padding:0 20px;border:none;border-radius:24px;background:#ff0050;color:#fff;font-weight:700;cursor:pointer}
-
-  /* EXPLORE + USERS */
-  #explore{background:#0a0a0a;overflow:hidden}
-  .explore-scroll{flex:1;overflow-y:auto;display:flex;flex-direction:column}
-  .explore-top{padding:14px 16px 6px}
-  .search-box{display:flex;align-items:center;gap:8px;background:#181818;border:1px solid #2a2a2a;border-radius:12px;padding:10px 14px}
-  .search-box input{flex:1;background:none;border:none;color:#fff;font-size:14px;outline:none}
-  .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 6px;scrollbar-width:none}
-  .chips::-webkit-scrollbar{display:none}
-  .chip{padding:7px 14px;border-radius:20px;background:#1a1a1a;border:1px solid #2a2a2a;color:#ccc;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer}
-  .chip.active{background:#fff;color:#000}
-
-  .users-section{padding:6px 16px 10px;display:flex;flex-direction:column;gap:8px}
-  .section-title{font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px}
-  .user-row{display:flex;align-items:center;gap:10px;background:#141414;padding:10px 12px;border-radius:12px;cursor:pointer;border:1px solid #222}
-  .user-row-avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#ff0050,#00f2ea);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;flex-shrink:0}
-  .user-row-info{flex:1;min-width:0}
-  .user-row-name{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .user-row-handle{font-size:12px;color:#888}
-  .user-row-btn{padding:7px 12px;border-radius:8px;background:#ff0050;color:#fff;font-size:12px;font-weight:700;border:none;cursor:pointer}
-
-  .explore-grid{padding:8px 12px 20px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
-  .explore-item{aspect-ratio:9/16;background:#1a1a1a;border-radius:6px;overflow:hidden;position:relative;cursor:pointer}
-  .explore-item video{width:100%;height:100%;object-fit:cover}
-  .explore-item .views{position:absolute;bottom:6px;left:6px;font-size:11px;font-weight:600;text-shadow:0 1px 3px #000}
-
-  /* PROFILE */
-  #profile,#otherProfile{background:#0a0a0a}
-  .profile-scroll{flex:1;overflow-y:auto}
-  .other-topbar{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #1c1c1c}
-  .other-back{background:#1c1c1c;border:none;color:#fff;width:36px;height:36px;border-radius:50%;font-size:18px;cursor:pointer}
-  .other-title{font-weight:700;font-size:15px}
-  .profile-header{padding:22px 20px 14px;display:flex;gap:16px;align-items:center}
-  .profile-avatar{width:82px;height:82px;border-radius:50%;background:linear-gradient(135deg,#ff0050,#00f2ea);display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:800;flex-shrink:0}
-  .profile-info{flex:1}
-  .profile-name{font-size:18px;font-weight:800}
-  .profile-handle{font-size:13px;color:#888;margin-bottom:8px}
-  .profile-stats{display:flex;gap:20px}
-  .stat .num{font-size:16px;font-weight:800}
-  .stat .label{font-size:11px;color:#888}
-  .profile-bio{padding:0 20px 14px;font-size:13px;color:#ddd}
-  .profile-actions{display:flex;gap:8px;padding:0 20px 14px}
-  .profile-actions button{flex:1;padding:9px;border-radius:8px;border:1px solid #2c2c2c;background:#181818;color:#fff;font-size:13px;font-weight:600;cursor:pointer}
-  .profile-tabs{display:flex;border-top:1px solid #1c1c1c;border-bottom:1px solid #1c1c1c}
-  .ptab{flex:1;padding:11px;background:none;border:none;color:#777;font-size:13px;font-weight:600;position:relative;cursor:pointer}
-  .ptab.active{color:#fff}
-  .ptab.active::after{content:'';position:absolute;bottom:0;left:25%;right:25%;height:2px;background:#fff}
-  .profile-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px}
-  .grid-item{aspect-ratio:9/16;background:#1a1a1a;overflow:hidden;cursor:pointer;position:relative}
-  .grid-item video{width:100%;height:100%;object-fit:cover}
-
-  /* UPLOAD */
-  #upload{background:#0a0a0a}
-  .upload-scroll{flex:1;overflow-y:auto;padding:18px 16px 24px}
-  .upload-header{font-size:20px;font-weight:800;margin-bottom:14px}
-  .upload-modes{display:flex;gap:10px;margin-bottom:14px}
-  .mode-btn{flex:1;padding:12px;border-radius:12px;border:1px solid #2a2a2a;background:#151515;color:#ccc;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
-  .mode-btn.primary{background:#ff0050;border-color:#ff0050;color:#fff}
-  .preview-wrap{width:100%;margin-bottom:14px;display:none}
-  .preview-video{width:100%;max-height:240px;border-radius:14px;object-fit:contain;background:#000;display:block}
-  .upload-box{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;border:2px dashed #353535;border-radius:16px;padding:24px 16px;text-align:center;cursor:pointer;margin-bottom:14px;background:#121212}
-  .upload-box svg{width:38px;height:38px;color:#777;margin-bottom:6px}
-  .upload-box p{color:#999;font-size:13px;font-weight:500}
-  #captionInput{display:block;width:100%;padding:12px 14px;border-radius:12px;border:1px solid #2a2a2a;background:#141414;color:#fff;font-size:14px;resize:none;height:80px;outline:none;margin-bottom:14px;font-family:inherit}
-  #postBtn{display:block;width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#ff0050,#ff2e63);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
-  #postBtn:disabled{opacity:.4}
-
-  /* CAMERA */
-  #cameraModal{position:absolute;inset:0;background:#000;display:none;flex-direction:column;z-index:300}
-  #cameraModal.active{display:flex}
-  .cam-preview-wrap{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
-  #camPreview{width:100%;height:100%;object-fit:cover;background:#000}
-  .cam-top{position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;z-index:5}
-  .cam-close{width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.6);border:none;color:#fff;font-size:22px}
-  .cam-switch{width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.6);border:none;color:#fff;font-size:18px;margin-left:auto;margin-right:10px}
-  .cam-timer{background:rgba(0,0,0,.6);padding:6px 12px;border-radius:20px;font-size:13px;font-weight:700;color:#ff0050}
-  .cam-controls{height:110px;background:#000;display:flex;align-items:center;justify-content:center}
-  .rec-btn{width:70px;height:70px;border-radius:50%;border:5px solid #fff;background:#ff0050;cursor:pointer;transition:all .2s}
-  .rec-btn.recording{border-radius:16px;transform:scale(.8)}
-
-  .sheet-overlay{position:absolute;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:250;padding:18px}
-  .sheet-overlay.active{display:flex}
-  .sheet-box{width:100%;max-width:420px;background:#141414;border-radius:16px;padding:18px}
-  .sheet-box h3{margin-bottom:12px;font-size:16px}
-  .sheet-box input,.sheet-box textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #2c2c2c;background:#0d0d0d;color:#fff;margin-bottom:10px;outline:none;font-family:inherit}
-  .sheet-box .row{display:flex;gap:8px;margin-top:8px}
-  .sheet-box .row button{flex:1;padding:11px;border-radius:10px;border:none;font-weight:700;cursor:pointer}
-  .btn-save{background:#ff0050;color:#fff}
-  .btn-cancel{background:#242424;color:#ddd}
-
-  #busyOverlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;z-index:9998;font-size:14px;font-weight:600}
-  #busyOverlay.show{display:flex}
-  .spinner{width:38px;height:38px;border:4px solid #333;border-top-color:#ff0050;border-radius:50%;animation:spin .8s linear infinite}
-  @keyframes spin{to{transform:rotate(360deg)}}
-</style>
+<link rel="stylesheet" href="style.css" />
 </head>
 <body>
-<div id="globalBanner" class="show" style="background:#333;">Flickgram loading...</div>
-<div id="busyOverlay"><div class="spinner"></div><div id="busyText">Processing...</div></div>
+<div id="banner" class="show" style="background:#333;">Flickgram loading...</div>
+<div id="busy"><div class="spin"></div><div id="busyText">Processing...</div></div>
 
 <div class="app">
 
@@ -198,126 +21,175 @@
     <input type="password" id="passwordInput" placeholder="Password" />
     <input type="text" id="usernameInput" placeholder="Username (for signup)" style="display:none" />
     <button id="authBtn" onclick="handleAuth()">Login</button>
-    <p class="auth-switch" id="authSwitch">New here? <span onclick="toggleAuthMode()">Create account</span></p>
+    <p class="switch" id="authSwitch">New here? <span onclick="toggleAuth()">Create account</span></p>
   </div>
 
   <!-- FEED -->
   <div class="screen" id="feed">
     <div class="topbar">
-      <button class="feed-tab" id="tabFollowing" onclick="switchFeedTab('following')">Following</button>
-      <button class="feed-tab active" id="tabForYou" onclick="switchFeedTab('foryou')">For You</button>
+      <button class="ftab" id="tabFollowing" onclick="switchFeed('following')">Following</button>
+      <button class="ftab active" id="tabForYou" onclick="switchFeed('foryou')">For You</button>
     </div>
     <div class="feed-scroll" id="feedScroll"></div>
-    <div class="bottom-nav">
-      <button class="nav-item active" id="navFeed" onclick="showScreen('feed')"><svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z"/></svg><span>Home</span></button>
-      <button class="nav-item" id="navExplore" onclick="showScreen('explore')"><svg viewBox="0 0 24 24"><path d="M10 2a8 8 0 105.3 14l4.7 4.7 1.4-1.4-4.7-4.7A8 8 0 0010 2zm0 2a6 6 0 110 12 6 6 0 010-12z"/></svg><span>Explore</span></button>
-      <button class="nav-item upload" onclick="showScreen('upload')"><span class="plus-box"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></span><span>Create</span></button>
-      <button class="nav-item" id="navProfile" onclick="showScreen('profile')"><svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 5-2.3 5-5s-2.3-5-5-5-5 2.3-5 5 2.3 5 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg><span>Profile</span></button>
+    <div class="bnav">
+      <button class="nitem active" id="nav_feed" onclick="go('feed')"><span class="ni">🏠</span><span>Home</span></button>
+      <button class="nitem" id="nav_explore" onclick="go('explore')"><span class="ni">🔍</span><span>Explore</span></button>
+      <button class="nitem up" id="nav_upload" onclick="go('upload')"><span class="pbox">+</span><span>Create</span></button>
+      <button class="nitem" id="nav_profile" onclick="go('profile')"><span class="ni">👤</span><span>Profile</span></button>
     </div>
   </div>
 
   <!-- EXPLORE -->
   <div class="screen" id="explore">
-    <div class="explore-scroll">
-      <div class="explore-top">
-        <div class="search-box">
-          <input type="text" id="searchInput" placeholder="Search users, captions, #tags..." oninput="debouncedLoadExplore()" />
-        </div>
-      </div>
+    <div class="ex-scroll">
+      <div class="ex-top"><div class="sbox"><input id="searchInput" placeholder="Search users, captions, #tags..." oninput="debounceExplore()" /></div></div>
       <div class="chips" id="exploreChips">
-        <button class="chip active" onclick="setExploreTag('', this)">All</button>
-        <button class="chip" onclick="setExploreTag('#foryou', this)">#foryou</button>
-        <button class="chip" onclick="setExploreTag('#trending', this)">#trending</button>
-        <button class="chip" onclick="setExploreTag('#dance', this)">#dance</button>
-        <button class="chip" onclick="setExploreTag('#food', this)">#food</button>
+        <button class="chip active" onclick="setTag('',this)">All</button>
+        <button class="chip" onclick="setTag('#foryou',this)">#foryou</button>
+        <button class="chip" onclick="setTag('#trending',this)">#trending</button>
+        <button class="chip" onclick="setTag('#dance',this)">#dance</button>
+        <button class="chip" onclick="setTag('#food',this)">#food</button>
       </div>
-      <div class="users-section" id="usersSection"></div>
-      <div class="explore-grid" id="exploreGrid"></div>
+      <div class="users-sec" id="usersSection"></div>
+      <div class="ex-grid" id="exploreGrid"></div>
     </div>
-    <div class="bottom-nav">
-      <button class="nav-item" onclick="showScreen('feed')"><svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z"/></svg><span>Home</span></button>
-      <button class="nav-item active" onclick="showScreen('explore')"><svg viewBox="0 0 24 24"><path d="M10 2a8 8 0 105.3 14l4.7 4.7 1.4-1.4-4.7-4.7A8 8 0 0010 2zm0 2a6 6 0 110 12 6 6 0 010-12z"/></svg><span>Explore</span></button>
-      <button class="nav-item upload" onclick="showScreen('upload')"><span class="plus-box"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></span><span>Create</span></button>
-      <button class="nav-item" onclick="showScreen('profile')"><svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 5-2.3 5-5s-2.3-5-5-5-5 2.3-5 5 2.3 5 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg><span>Profile</span></button>
+    <div class="bnav">
+      <button class="nitem" onclick="go('feed')"><span class="ni">🏠</span><span>Home</span></button>
+      <button class="nitem active" onclick="go('explore')"><span class="ni">🔍</span><span>Explore</span></button>
+      <button class="nitem up" onclick="go('upload')"><span class="pbox">+</span><span>Create</span></button>
+      <button class="nitem" onclick="go('profile')"><span class="ni">👤</span><span>Profile</span></button>
     </div>
   </div>
 
   <!-- OTHER USER PROFILE -->
   <div class="screen" id="otherProfile">
-    <div class="profile-scroll">
-      <div class="other-topbar">
-        <button class="other-back" onclick="backFromOtherProfile()">←</button>
-        <div class="other-title">@<span id="opTopHandle">user</span></div>
+    <div class="p-scroll">
+      <div class="otop">
+        <button class="oback" onclick="backOther()">←</button>
+        <div class="otitle">@<span id="opTop">user</span></div>
       </div>
-      <div class="profile-header">
-        <div class="profile-avatar" id="opAvatar">U</div>
-        <div class="profile-info">
-          <div class="profile-name" id="opName">User</div>
-          <div class="profile-handle" id="opHandle">@user</div>
-          <div class="profile-stats">
-            <div class="stat"><div class="num" id="opPosts">0</div><div class="label">Posts</div></div>
-            <div class="stat"><div class="num" id="opFollowers">0</div><div class="label">Followers</div></div>
-            <div class="stat"><div class="num" id="opFollowing">0</div><div class="label">Following</div></div>
+      <div class="phead">
+        <div class="pav" id="opAv">U</div>
+        <div class="pinfo">
+          <div class="pname" id="opName">User</div>
+          <div class="phandle" id="opHandle">@user</div>
+          <div class="pstats">
+            <div class="stat"><div class="num" id="opPosts">0</div><div class="lbl">Posts</div></div>
+            <div class="stat"><div class="num" id="opFollowers">0</div><div class="lbl">Followers</div></div>
+            <div class="stat"><div class="num" id="opFollowing">0</div><div class="lbl">Following</div></div>
           </div>
         </div>
       </div>
-      <div class="profile-bio" id="opBio">✨ Flickgram creator</div>
-      <div class="profile-actions">
-        <button id="opFollowBtn" onclick="toggleFollowOther()">Follow</button>
-      </div>
-      <div class="profile-grid" id="opGrid"></div>
+      <div class="pbio" id="opBio">✨ Flickgram creator</div>
+      <div class="pactions"><button id="opFollowBtn" onclick="toggleFollowOther()">Follow</button></div>
+      <div class="pgrid" id="opGrid"></div>
     </div>
-    <div class="bottom-nav">
-      <button class="nav-item" onclick="showScreen('feed')"><svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z"/></svg><span>Home</span></button>
-      <button class="nav-item" onclick="showScreen('explore')"><svg viewBox="0 0 24 24"><path d="M10 2a8 8 0 105.3 14l4.7 4.7 1.4-1.4-4.7-4.7A8 8 0 0010 2zm0 2a6 6 0 110 12 6 6 0 010-12z"/></svg><span>Explore</span></button>
-      <button class="nav-item upload" onclick="showScreen('upload')"><span class="plus-box"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></span><span>Create</span></button>
-      <button class="nav-item" onclick="showScreen('profile')"><svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 5-2.3 5-5s-2.3-5-5-5-5 2.3-5 5 2.3 5 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg><span>Profile</span></button>
+    <div class="bnav">
+      <button class="nitem" onclick="go('feed')"><span class="ni">🏠</span><span>Home</span></button>
+      <button class="nitem" onclick="go('explore')"><span class="ni">🔍</span><span>Explore</span></button>
+      <button class="nitem up" onclick="go('upload')"><span class="pbox">+</span><span>Create</span></button>
+      <button class="nitem" onclick="go('profile')"><span class="ni">👤</span><span>Profile</span></button>
     </div>
   </div>
 
-  <!-- OWN PROFILE -->
+  <!-- MY PROFILE -->
   <div class="screen" id="profile">
-    <div class="profile-scroll">
-      <div class="profile-header">
-        <div class="profile-avatar" id="profileAvatar">U</div>
-        <div class="profile-info">
-          <div class="profile-name" id="profileName">User</div>
-          <div class="profile-handle" id="profileHandle">@user</div>
-          <div class="profile-stats">
-            <div class="stat"><div class="num" id="statPosts">0</div><div class="label">Posts</div></div>
-            <div class="stat"><div class="num" id="statFollowers">0</div><div class="label">Followers</div></div>
-            <div class="stat"><div class="num" id="statFollowing">0</div><div class="label">Following</div></div>
+    <div class="p-scroll">
+      <div class="phead">
+        <div class="pav" id="myAv">U</div>
+        <div class="pinfo">
+          <div class="pname" id="myName">User</div>
+          <div class="phandle" id="myHandle">@user</div>
+          <div class="pstats">
+            <div class="stat"><div class="num" id="myPosts">0</div><div class="lbl">Posts</div></div>
+            <div class="stat"><div class="num" id="myFollowers">0</div><div class="lbl">Followers</div></div>
+            <div class="stat"><div class="num" id="myFollowing">0</div><div class="lbl">Following</div></div>
           </div>
         </div>
       </div>
-      <div class="profile-bio" id="profileBio">✨ Flickgram creator</div>
-      <div class="profile-actions">
-        <button onclick="openEditProfile()">Edit Profile</button>
+      <div class="pbio" id="myBio">✨ Flickgram creator</div>
+      <div class="pactions">
+        <button onclick="openEdit()">Edit Profile</button>
         <button onclick="logout()">Logout</button>
       </div>
-      <div class="profile-tabs">
-        <button class="ptab active" id="ptabPosts" onclick="switchProfileTab('posts')">Posts</button>
-        <button class="ptab" id="ptabLiked" onclick="switchProfileTab('liked')">Liked</button>
+      <div class="ptabs">
+        <button class="ptab active" id="ptabPosts" onclick="switchPTab('posts')">Posts</button>
+        <button class="ptab" id="ptabLiked" onclick="switchPTab('liked')">Liked</button>
       </div>
-      <div class="profile-grid" id="profileGrid"></div>
+      <div class="pgrid" id="myGrid"></div>
     </div>
-    <div class="bottom-nav">
-      <button class="nav-item" onclick="showScreen('feed')"><svg viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z"/></svg><span>Home</span></button>
-      <button class="nav-item" onclick="showScreen('explore')"><svg viewBox="0 0 24 24"><path d="M10 2a8 8 0 105.3 14l4.7 4.7 1.4-1.4-4.7-4.7A8 8 0 0010 2zm0 2a6 6 0 110 12 6 6 0 010-12z"/></svg><span>Explore</span></button>
-      <button class="nav-item upload" onclick="showScreen('upload')"><span class="plus-box"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></span><span>Create</span></button>
-      <button class="nav-item active" onclick="showScreen('profile')"><svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 5-2.3 5-5s-2.3-5-5-5-5 2.3-5 5 2.3 5 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg><span>Profile</span></button>
+    <div class="bnav">
+      <button class="nitem" onclick="go('feed')"><span class="ni">🏠</span><span>Home</span></button>
+      <button class="nitem" onclick="go('explore')"><span class="ni">🔍</span><span>Explore</span></button>
+      <button class="nitem up" onclick="go('upload')"><span class="pbox">+</span><span>Create</span></button>
+      <button class="nitem active" onclick="go('profile')"><span class="ni">👤</span><span>Profile</span></button>
     </div>
   </div>
 
   <!-- UPLOAD -->
   <div class="screen" id="upload">
-    <div class="upload-scroll">
-      <div class="upload-header">Create New Post</div>
-      <div class="upload-modes">
-        <button class="mode-btn primary" onclick="openCamera()">📹 Record Video</button>
-        <label class="mode-btn" for="videoFile">🖼️ Gallery Upload</label>
+    <div class="up-scroll">
+      <div class="up-head">Create New Post</div>
+      <div class="up-modes">
+        <button class="mbtn primary" onclick="openCamera()">📹 Record Video</button>
+        <label class="mbtn" for="videoFile">🖼️ Gallery Upload</label>
       </div>
       <input type="file" id="videoFile" accept="video/*" style="display:none" />
-      <div class="preview-wrap" id="previewWrap">
-        <video id="previewVideo" class="preview-video" controls playsinline></video>
+      <div class="pwrap" id="previewWrap"><video id="previewVideo" class="pvideo" controls playsinline></video></div>
+      <label class="ubox" for="videoFile" id="uploadBox">
+        <div style="font-size:30px;margin-bottom:6px">📹</div>
+        <p id="uploadBoxText">Tap to select video or record above</p>
+      </label>
+      <textarea id="captionInput" placeholder="Write a caption... #foryou #trending"></textarea>
+      <button type="button" id="postBtn" onclick="publishVideo()" disabled>Post</button>
+    </div>
+    <div class="bnav">
+      <button class="nitem" onclick="go('feed')"><span class="ni">🏠</span><span>Home</span></button>
+      <button class="nitem" onclick="go('explore')"><span class="ni">🔍</span><span>Explore</span></button>
+      <button class="nitem up active" onclick="go('upload')"><span class="pbox">+</span><span>Create</span></button>
+      <button class="nitem" onclick="go('profile')"><span class="ni">👤</span><span>Profile</span></button>
+    </div>
+  </div>
+
+  <!-- COMMENTS MODAL -->
+  <div class="modal" id="commentModal">
+    <div class="mcontent">
+      <div class="mhead"><h3 id="commentCount">Comments</h3><button onclick="closeComments()">×</button></div>
+      <div class="clist" id="commentsList"></div>
+      <div class="crow">
+        <input id="commentInput" placeholder="Add a comment..." />
+        <button onclick="postComment()">Post</button>
       </div>
+    </div>
+  </div>
+
+  <!-- CAMERA -->
+  <div id="cameraModal">
+    <div class="cam-wrap">
+      <video id="camPreview" autoplay playsinline muted></video>
+      <div class="cam-top">
+        <button class="cbtn" onclick="closeCam()">×</button>
+        <button class="cbtn" onclick="switchCam()">🔄</button>
+        <div class="ctimer" id="camTimer">0s / 15s</div>
+      </div>
+    </div>
+    <div class="cam-ctrl"><button class="rec" id="recBtn" onclick="toggleRec()"></button></div>
+  </div>
+
+  <!-- EDIT PROFILE SHEET -->
+  <div class="sheet" id="editSheet">
+    <div class="sbox2">
+      <h3>Edit Profile</h3>
+      <input id="editName" placeholder="Display Name" />
+      <textarea id="editBio" placeholder="Bio..." rows="3"></textarea>
+      <div class="row">
+        <button class="bcancel" onclick="closeEdit()">Cancel</button>
+        <button class="bsave" onclick="saveEdit()">Save</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+<script src="app.js"></script>
+</body>
+</html>
