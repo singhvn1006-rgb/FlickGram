@@ -898,3 +898,9 @@ async function saveEdit() {
 }
 
 window.addEventListener('load', boot);
+.stat{cursor:pointer}
+.flist-box{width:100%;max-width:400px;background:#141414;border-radius:16px;padding:16px;max-height:70vh;display:flex;flex-direction:column}
+.flist-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #222;padding-bottom:10px}
+.flist-head h3{font-size:15px}
+.flist-head button{background:none;border:none;color:#fff;font-size:24px}
+.flist-body{overflow-y:auto;display:flex;flex-direction:column;gap:8px}
