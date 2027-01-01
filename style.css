@@ -186,3 +186,17 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#fff;font
 .reply-bar.show{display:flex}
 .reply-bar span{cursor:pointer;color:#ff0050;font-weight:700}
 .danger-btn{background:#7f1d1d!important;border-color:#b91c1c!important;color:#fca5a5!important}
+/* Step 3B - Admin Panel & Legal links */
+.admin-scroll{flex:1;overflow-y:auto;background:#0a0a0a;padding:12px}
+.admin-card{background:#141414;border-radius:12px;margin-bottom:12px;overflow:hidden;border:1px solid #222}
+.admin-video-preview{width:100%;height:200px;background:#000;display:flex;align-items:center;justify-content:center}
+.admin-video-preview img,.admin-video-preview video{max-width:100%;max-height:100%;object-fit:contain}
+.admin-info{padding:12px}
+.admin-user{font-weight:700;font-size:14px;margin-bottom:4px}
+.admin-cap{font-size:13px;color:#ddd;margin-bottom:6px}
+.admin-reports{font-size:12px;color:#fbbf24;margin-bottom:10px}
+.admin-actions{display:flex;gap:8px}
+.admin-btn{flex:1;padding:9px;border-radius:8px;border:1px solid #2c2c2c;background:#181818;color:#fff;font-size:12px;font-weight:600;cursor:pointer}
+.admin-btn.danger{background:#7f1d1d;border-color:#b91c1c;color:#fca5a5}
+.legal-link{color:#888;font-size:11px;text-decoration:none}
+.legal-link:hover{color:#ff0050}
