@@ -896,6 +896,8 @@ async function loadMyProfile() {
   document.getElementById('myName').textContent = currentProfile?.display_name || un;
   document.getElementById('myHandle').textContent = '@' + un;
   document.getElementById('myBio').textContent = currentProfile?.bio || '✨ Flickgram creator';
+  const ab = document.getElementById('adminBtn');
+if (ab) ab.style.display = currentProfile?.is_admin ? 'block' : 'none';
   const { data: myPosts } = await sb.from('videos').select('*').eq('username', un).order('created_at', { ascending: false });
   document.getElementById('myPosts').textContent = (myPosts || []).length;
   const { data: fol } = await sb.from('follows').select('id').eq('following_username', un);
@@ -958,5 +960,80 @@ async function deleteMyAccount() {
     busy(false); banner('Delete Error: ' + e.message);
   }
 }
+/* ================= ADMIN PANEL ================= */
+async function loadAdmin() {
+  if (!currentProfile?.is_admin) { banner('Admin access nahi hai'); return; }
+  const box = document.getElementById('adminList');
+  box.innerHTML = '<p style="color:#888;text-align:center;padding:20px;">Loading...</p>';
+  try {
+    const [reportsRes, hiddenRes] = await Promise.all([
+      sb.from('reports').select('*').order('created_at', { ascending: false }),
+      sb.from('videos').select('*').eq('hidden', true)
+    ]);
+    const reports = reportsRes.data || [];
+    const hiddenVids = hiddenRes.data || [];
+    const reportedMap = {};
+    reports.forEach(r => {
+      if (!r.video_id) return;
+      if (!reportedMap[r.video_id]) reportedMap[r.video_id] = [];
+      reportedMap[r.video_id].push(r.reason);
+    });
+    const allIds = new Set([...Object.keys(reportedMap), ...hiddenVids.map(v => v.id)]);
+    if (!allIds.size) {
+      box.innerHTML = '<p style="color:#666;text-align:center;padding:40px;">Koi report ya hidden video nahi hai 🎉</p>';
+      return;
+    }
+    const { data: allVids } = await sb.from('videos').select('*').in('id', [...allIds]);
+    const vmap = {};
+    (allVids || []).forEach(v => vmap[v.id] = v);
 
+    box.innerHTML = [...allIds].map(vid => {
+      const v = vmap[vid];
+      const reasons = reportedMap[vid] || [];
+      const isHidden = v?.hidden;
+      if (!v) return `<div class="admin-card"><div class="admin-info"><b>Video ID: ${vid}</b><div style="color:#888;font-size:12px">Video delete ho chuki hai</div></div></div>`;
+      return `
+        <div class="admin-card">
+          <div class="admin-video-preview">${v.thumbnail_url ? `<img src="${v.thumbnail_url}"/>` : `<video src="${v.video_url}" muted playsinline preload="metadata"></video>`}</div>
+          <div class="admin-info">
+            <div class="admin-user">@${esc(v.username)} ${isHidden ? '<span style="color:#f55;font-size:11px">[HIDDEN]</span>' : ''}</div>
+            <div class="admin-cap">${esc(v.caption || '(no caption)')}</div>
+            <div class="admin-reports">🚩 ${reasons.length} reports${reasons.length ? ': ' + esc(reasons.join(', ')) : ''}</div>
+            <div class="admin-actions">
+              <button class="admin-btn danger" onclick="adminDeleteVideo('${v.id}', '${esc(v.video_url)}', '${esc(v.thumbnail_url || '')}')">Delete</button>
+              <button class="admin-btn" onclick="adminDismiss('${v.id}')">Dismiss & Unhide</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch(e) {
+    box.innerHTML = '<p style="color:#f55;text-align:center;padding:20px;">Error: ' + esc(e.message) + '</p>';
+  }
+}
+
+async function adminDeleteVideo(vid, videoUrl, thumbUrl) {
+  if (!confirm('Ye video hamesha ke liye delete karein?')) return;
+  busy(true, 'Deleting...');
+  try {
+    const m = '/storage/v1/object/public/videos/';
+    const paths = [];
+    if (videoUrl?.includes(m)) { const p = videoUrl.split(m)[1]; if (p) paths.push(p); }
+    if (thumbUrl?.includes(m)) { const p = thumbUrl.split(m)[1]; if (p) paths.push(p); }
+    if (paths.length) await sb.storage.from('videos').remove(paths);
+    await sb.from('reports').delete().eq('video_id', vid);
+    await sb.from('videos').delete().eq('id', vid);
+    busy(false); banner('Video deleted', false); loadAdmin();
+  } catch(e) { busy(false); banner('Delete Error: ' + e.message); }
+}
+
+async function adminDismiss(vid) {
+  if (!confirm('Reports dismiss karein aur video wapas public karein?')) return;
+  busy(true, 'Dismissing...');
+  try {
+    await sb.from('reports').delete().eq('video_id', vid);
+    await sb.from('videos').update({ hidden: false }).eq('id', vid);
+    busy(false); banner('Reports dismissed, video unhidden', false); loadAdmin();
+  } catch(e) { busy(false); banner('Dismiss Error: ' + e.message); }
+}
 window.addEventListener('load', boot);
