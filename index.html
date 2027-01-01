@@ -101,9 +101,11 @@
       <div class="phead">
         <div class="pav" id="myAv">U</div>
         <div class="pinfo">
-          <div class="pname" id="myName">User</div>
-          <div class="phandle" id="myHandle">@user</div>
           <div class="pstats">
+  <div class="stat"><div class="num" id="myPosts">0</div><div class="lbl">Posts</div></div>
+  <div class="stat" onclick="openFollowList(myUser(),'followers')"><div class="num" id="myFollowers">0</div><div class="lbl">Followers</div></div>
+  <div class="stat" onclick="openFollowList(myUser(),'following')"><div class="num" id="myFollowing">0</div><div class="lbl">Following</div></div>
+</div>
             <div class="stat"><div class="num" id="myPosts">0</div><div class="lbl">Posts</div></div>
             <div class="stat"><div class="num" id="myFollowers">0</div><div class="lbl">Followers</div></div>
             <div class="stat"><div class="num" id="myFollowing">0</div><div class="lbl">Following</div></div>
