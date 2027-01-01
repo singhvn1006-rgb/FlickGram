@@ -246,7 +246,7 @@ async function loadFeed() {
           lt = now;
           setTimeout(() => {
             if (lt === now) {
-              if (vid.paused) { vid.play().catch(()=>{}); ci.classList.add('show'); setTimeout(()=>ci.classList.remove('show'), 400); }
+              if (vid.paused) { vid.play().catch(()=>{}); ci.textContent = '▶️'; ci.classList.add('show'); setTimeout(()=>ci.classList.remove('show'), 400); }
               else { vid.pause(); ci.textContent = '⏸️'; ci.classList.add('show'); setTimeout(()=>ci.classList.remove('show'), 400); }
             }
           }, 290);
@@ -395,15 +395,12 @@ async function loadExplore() {
   } catch (e) { banner('Explore Error: ' + e.message); }
 }
 function openFromExplore(id) {
-  pendingDeep(id);
   go('feed');
   switchFeed('foryou');
-}
-function pendingDeep(id) {
   setTimeout(() => {
     const c = document.querySelector(`.vcard[data-id="${id}"]`);
     if (c) c.scrollIntoView({ behavior: 'smooth' });
-  }, 400);
+  }, 500);
 }
 
 /* ================= OTHER USER PROFILE ================= */
@@ -426,7 +423,7 @@ async function openUser(un) {
     const pr = await sb.from('profiles').select('*').eq('username', un).maybeSingle();
     const p = pr.data;
     const targetId = p?.id;
-    const [postsR, folR, fwersR, myFolR, tFolR] = await Promise.all([
+    const [postsR, folR, fwersR, myFolR] = await Promise.all([
       sb.from('videos').select('*').eq('username', un).order('created_at', { ascending: false }),
       sb.from('follows').select('id').eq('following_username', un),
       targetId ? sb.from('follows').select('id').eq('follower_id', targetId) : Promise.resolve({ data: [] }),
@@ -459,7 +456,7 @@ async function toggleFollowOther() {
   await openUser(otherUser);
 }
 
-/* ================= UPLOAD & CAMERA ================= */
+/* ================= UPLOAD & CAMERA (HD) ================= */
 function resetUpload() {
   pendingFile = null;
   document.getElementById('videoFile').value = '';
@@ -480,35 +477,65 @@ function setFile(f) {
   document.getElementById('uploadBoxText').textContent = 'Tap to change video';
   document.getElementById('postBtn').disabled = false;
 }
+
 function getMime() {
-  const arr = ['video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  const arr = [
+    'video/mp4;codecs=h264,aac',
+    'video/mp4',
+    'video/webm;codecs=vp8,opus',
+    'video/webm'
+  ];
   for (const t of arr) if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
   return '';
 }
+
+/* HD compression: skip under 10MB, otherwise 720p @ 2.5Mbps 30fps */
 async function compress(file) {
-  if (file.size <= 3 * 1024 * 1024) return file;
+  if (file.size <= 10 * 1024 * 1024) return file;
   return new Promise(res => {
     const v = document.createElement('video');
-    v.muted = true; v.playsInline = true; v.src = URL.createObjectURL(file);
+    v.muted = true;
+    v.playsInline = true;
+    v.src = URL.createObjectURL(file);
+
     v.onloadedmetadata = () => {
-      const sc = Math.min(1, 480 / Math.max(v.videoWidth, v.videoHeight));
-      const w = Math.max(2, Math.round(v.videoWidth * sc)), h = Math.max(2, Math.round(v.videoHeight * sc));
-      const c = document.createElement('canvas'); c.width = w; c.height = h;
-      const ctx = c.getContext('2d'), st = c.captureStream(24);
-      if (v.captureStream) v.captureStream().getAudioTracks().forEach(t => st.addTrack(t));
+      const maxDim = 720;
+      const sc = Math.min(1, maxDim / Math.max(v.videoWidth, v.videoHeight));
+      const w = Math.max(2, Math.round(v.videoWidth * sc));
+      const h = Math.max(2, Math.round(v.videoHeight * sc));
+
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      const st = c.captureStream(30);
+
+      if (v.captureStream) {
+        v.captureStream().getAudioTracks().forEach(t => st.addTrack(t));
+      }
+
       const m = getMime();
-      const rec = new MediaRecorder(st, { mimeType: m || undefined, videoBitsPerSecond: 700000 });
+      const rec = new MediaRecorder(st, {
+        mimeType: m || undefined,
+        videoBitsPerSecond: 2500000,
+        audioBitsPerSecond: 128000
+      });
+
       const ch = [];
       rec.ondataavailable = e => { if (e.data.size) ch.push(e.data); };
       rec.onstop = () => {
         URL.revokeObjectURL(v.src);
         const b = new Blob(ch, { type: m || 'video/webm' });
-        res(new File([b], 'vid_' + Date.now() + ((m||'').includes('mp4') ? '.mp4' : '.webm'), { type: b.type }));
+        const ext = (m || '').includes('mp4') ? 'mp4' : 'webm';
+        res(new File([b], 'vid_' + Date.now() + '.' + ext, { type: b.type }));
       };
-      rec.start(); v.play().catch(()=>{});
+
+      rec.start();
+      v.play().catch(()=>{});
+
       const dr = () => {
         if (v.ended) { try { rec.stop(); } catch(e){} return; }
-        ctx.drawImage(v, 0, 0, w, h); requestAnimationFrame(dr);
+        ctx.drawImage(v, 0, 0, w, h);
+        requestAnimationFrame(dr);
       };
       v.onended = () => { try { rec.stop(); } catch(e){} };
       dr();
@@ -516,14 +543,20 @@ async function compress(file) {
     v.onerror = () => res(file);
   });
 }
+
 async function openCamera() {
   document.getElementById('cameraModal').classList.add('active');
+  document.getElementById('camTimer').textContent = '0s / 15s';
+  document.getElementById('recBtn').classList.remove('recording');
   await startCam();
 }
 async function startCam() {
   if (camStream) camStream.getTracks().forEach(t => t.stop());
   try {
-    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: camFacing }, audio: true });
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: camFacing, width: { ideal: 720 }, height: { ideal: 1280 }, frameRate: { ideal: 30 } },
+      audio: true
+    });
     document.getElementById('camPreview').srcObject = camStream;
   } catch (e) { banner('Camera permission nahi mili'); closeCam(); }
 }
@@ -540,37 +573,51 @@ function closeCam() {
 function toggleRec() {
   const b = document.getElementById('recBtn');
   if (recorder?.state === 'recording') {
-    recorder.stop(); b.classList.remove('recording'); clearInterval(camTimer);
+    recorder.stop();
+    b.classList.remove('recording');
+    clearInterval(camTimer);
   } else {
     if (!camStream) return;
     chunks = [];
     const m = getMime();
-    recorder = new MediaRecorder(camStream, m ? { mimeType: m } : undefined);
+    recorder = new MediaRecorder(camStream, m ? {
+      mimeType: m,
+      videoBitsPerSecond: 2500000,
+      audioBitsPerSecond: 128000
+    } : { videoBitsPerSecond: 2500000 });
+
     recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
     recorder.onstop = () => {
       const um = recorder.mimeType || m || 'video/webm';
-      const b = new Blob(chunks, { type: um });
-      const f = new File([b], 'rec_' + Date.now() + (um.includes('mp4') ? '.mp4' : '.webm'), { type: b.type });
-      closeCam(); go('upload'); setFile(f);
+      const b2 = new Blob(chunks, { type: um });
+      const ext = um.includes('mp4') ? 'mp4' : 'webm';
+      const f = new File([b2], 'rec_' + Date.now() + '.' + ext, { type: b2.type });
+      closeCam();
+      go('upload');
+      setFile(f);
     };
-    recorder.start(); b.classList.add('recording');
+
+    recorder.start();
+    b.classList.add('recording');
     camSec = 0;
     camTimer = setInterval(() => {
-      camSec++; document.getElementById('camTimer').textContent = camSec + 's / 15s';
+      camSec++;
+      document.getElementById('camTimer').textContent = camSec + 's / 15s';
       if (camSec >= 15) toggleRec();
     }, 1000);
   }
 }
+
 async function publishVideo() {
   if (!pendingFile || !currentUser) return;
   const btn = document.getElementById('postBtn');
   btn.disabled = true; btn.textContent = 'Processing...';
   try {
-    if (pendingFile.size > 3 * 1024 * 1024) {
-      busy(true, 'Compressing video...');
+    if (pendingFile.size > 10 * 1024 * 1024) {
+      busy(true, 'Compressing HD video...');
       pendingFile = await compress(pendingFile);
     }
-    busy(true, 'Uploading video...');
+    busy(true, 'Uploading HD video...');
     const ext = pendingFile.name.split('.').pop() || 'webm';
     const path = `${currentUser.id}/${Date.now()}.${ext}`;
     const { error: ue } = await sb.storage.from('videos').upload(path, pendingFile);
