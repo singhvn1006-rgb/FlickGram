@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>Flickgram</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<link rel="stylesheet" href="style.css?v=5" />
+<link rel="stylesheet" href="style.css?v=6" />
 </head>
 <body>
 <div id="banner" class="show" style="background:#333;">Flickgram loading...</div>
@@ -22,6 +22,7 @@
     <input type="text" id="usernameInput" placeholder="Username (for signup)" style="display:none" />
     <button id="authBtn" onclick="handleAuth()">Login</button>
     <p class="switch" id="authSwitch">New here? <span onclick="toggleAuth()">Create account</span></p>
+    <span class="forgot-link" onclick="sendResetEmail()">Forgot password?</span>
   </div>
 
   <!-- FEED -->
@@ -173,6 +174,10 @@
     <div class="mcontent">
       <div class="mhead"><h3 id="commentCount">Comments</h3><button onclick="closeComments()">×</button></div>
       <div class="clist" id="commentsList"></div>
+      <div class="reply-bar" id="replyBar">
+        <span id="replyText">Replying...</span>
+        <span onclick="cancelReply()">Cancel</span>
+      </div>
       <div class="crow">
         <input id="commentInput" placeholder="Add a comment..." />
         <button onclick="postComment()">Post</button>
@@ -198,10 +203,14 @@
     <div class="sbox2">
       <h3>Edit Profile</h3>
       <input id="editName" placeholder="Display Name" />
+      <input id="editUsername" placeholder="Username (a-z, 0-9, _)" />
       <textarea id="editBio" placeholder="Bio..." rows="3"></textarea>
       <div class="row">
         <button class="bcancel" onclick="closeEdit()">Cancel</button>
         <button class="bsave" onclick="saveEdit()">Save</button>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="bcancel danger-btn" onclick="deleteMyAccount()">Delete Account</button>
       </div>
     </div>
   </div>
@@ -221,7 +230,7 @@
     </div>
   </div>
 
-  <!-- FOLLOWERS / FOLLOWING LIST SHEET -->
+  <!-- FOLLOWERS / FOLLOWING SHEET -->
   <div class="sheet" id="followListSheet">
     <div class="flist-box">
       <div class="flist-head">
@@ -232,7 +241,18 @@
     </div>
   </div>
 
+  <!-- RESET PASSWORD SHEET -->
+  <div class="sheet" id="resetPassSheet">
+    <div class="sbox2">
+      <h3>Set New Password</h3>
+      <input id="newPassInput" type="password" placeholder="New Password" />
+      <div class="row">
+        <button class="bsave" onclick="updateNewPassword()">Update Password</button>
+      </div>
+    </div>
+  </div>
+
 </div>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
