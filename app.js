@@ -140,6 +140,10 @@ function go(name) {
   if (name === 'profile') loadMyProfile();
   if (name === 'upload') resetUpload();
   if (name === 'notifications') loadNotifications();
+  if (name === 'admin') {
+  if (!currentProfile?.is_admin) { banner('Admin access nahi hai'); return; }
+  loadAdmin();
+}
 }
 
 function bindFeedScroll() {
