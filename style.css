@@ -152,3 +152,5 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#fff;font
 .sbox2 .row button{flex:1;padding:10px;border-radius:10px;border:none;font-weight:700}
 .bsave{background:#ff0050;color:#fff}
 .bcancel{background:#242424;color:#ddd}
+.gitem img,.ex-item img{width:100%;height:100%;object-fit:cover;display:block}
+.rbtn{display:block;width:100%;padding:11px;margin-bottom:8px;border-radius:10px;border:1px solid #2c2c2c;background:#1a1a1a;color:#fff;font-weight:600;text-align:left;cursor:pointer}
