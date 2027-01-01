@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>Flickgram</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<link rel="stylesheet" href="style.css?v=4" />
+<link rel="stylesheet" href="style.css?v=5" />
 </head>
 <body>
 <div id="banner" class="show" style="background:#333;">Flickgram loading...</div>
@@ -62,6 +62,18 @@
     </div>
   </div>
 
+  <!-- NOTIFICATIONS -->
+  <div class="screen" id="notifications">
+    <div class="notif-scroll">
+      <div class="notif-head">
+        <button class="oback" onclick="go('feed')">←</button>
+        <div class="notif-title">Notifications</div>
+        <button class="mark-read-btn" onclick="markAllRead()">Mark all read</button>
+      </div>
+      <div id="notifList"></div>
+    </div>
+  </div>
+
   <!-- OTHER USER PROFILE -->
   <div class="screen" id="otherProfile">
     <div class="p-scroll">
@@ -76,16 +88,16 @@
           <div class="phandle" id="opHandle">@user</div>
           <div class="pstats">
             <div class="stat"><div class="num" id="opPosts">0</div><div class="lbl">Posts</div></div>
-<div class="stat" onclick="openFollowList(otherUser,'followers')"><div class="num" id="opFollowers">0</div><div class="lbl">Followers</div></div>
-<div class="stat" onclick="openFollowList(otherUser,'following')"><div class="num" id="opFollowing">0</div><div class="lbl">Following</div></div>
+            <div class="stat" onclick="openFollowList(otherUser,'followers')"><div class="num" id="opFollowers">0</div><div class="lbl">Followers</div></div>
+            <div class="stat" onclick="openFollowList(otherUser,'following')"><div class="num" id="opFollowing">0</div><div class="lbl">Following</div></div>
           </div>
         </div>
       </div>
       <div class="pbio" id="opBio">✨ Flickgram creator</div>
       <div class="pactions">
-  <button id="opFollowBtn" onclick="toggleFollowOther()">Follow</button>
-  <button id="opBlockBtn" onclick="toggleBlockOther()">Block</button>
-</div>
+        <button id="opFollowBtn" onclick="toggleFollowOther()">Follow</button>
+        <button id="opBlockBtn" onclick="toggleBlockOther()">Block</button>
+      </div>
       <div class="pgrid" id="opGrid"></div>
     </div>
     <div class="bnav">
@@ -102,14 +114,12 @@
       <div class="phead">
         <div class="pav" id="myAv">U</div>
         <div class="pinfo">
+          <div class="pname" id="myName">User</div>
+          <div class="phandle" id="myHandle">@user</div>
           <div class="pstats">
-  <div class="stat"><div class="num" id="myPosts">0</div><div class="lbl">Posts</div></div>
-  <div class="stat" onclick="openFollowList(myUser(),'followers')"><div class="num" id="myFollowers">0</div><div class="lbl">Followers</div></div>
-  <div class="stat" onclick="openFollowList(myUser(),'following')"><div class="num" id="myFollowing">0</div><div class="lbl">Following</div></div>
-</div>
             <div class="stat"><div class="num" id="myPosts">0</div><div class="lbl">Posts</div></div>
-            <div class="stat"><div class="num" id="myFollowers">0</div><div class="lbl">Followers</div></div>
-            <div class="stat"><div class="num" id="myFollowing">0</div><div class="lbl">Following</div></div>
+            <div class="stat" onclick="openFollowList(myUser(),'followers')"><div class="num" id="myFollowers">0</div><div class="lbl">Followers</div></div>
+            <div class="stat" onclick="openFollowList(myUser(),'following')"><div class="num" id="myFollowing">0</div><div class="lbl">Following</div></div>
           </div>
         </div>
       </div>
@@ -132,17 +142,6 @@
       <button class="nitem active" onclick="go('profile')"><span class="ni">👤</span><span>Profile</span></button>
     </div>
   </div>
-  <!-- NOTIFICATIONS -->
-<div class="screen" id="notifications">
-  <div class="notif-scroll">
-    <div class="notif-head">
-      <button class="oback" onclick="go('feed')">←</button>
-      <div class="notif-title">Notifications</div>
-      <button class="mark-read-btn" onclick="markAllRead()">Mark all read</button>
-    </div>
-    <div id="notifList"></div>
-  </div>
-</div>
 
   <!-- UPLOAD -->
   <div class="screen" id="upload">
@@ -194,7 +193,7 @@
     <div class="cam-ctrl"><button class="rec" id="recBtn" onclick="toggleRec()"></button></div>
   </div>
 
-    <!-- EDIT PROFILE SHEET -->
+  <!-- EDIT PROFILE SHEET -->
   <div class="sheet" id="editSheet">
     <div class="sbox2">
       <h3>Edit Profile</h3>
@@ -220,21 +219,20 @@
         <button class="bcancel" onclick="closeReport()">Cancel</button>
       </div>
     </div>
-    <!-- FOLLOWERS / FOLLOWING SHEET -->
-<div class="sheet" id="followListSheet">
-  <div class="flist-box">
-    <div class="flist-head">
-      <h3 id="followListTitle">Followers</h3>
-      <button onclick="closeFollowList()">×</button>
-    </div>
-    <div class="flist-body" id="followListBody"></div>
   </div>
-</div>
-  
+
+  <!-- FOLLOWERS / FOLLOWING LIST SHEET -->
+  <div class="sheet" id="followListSheet">
+    <div class="flist-box">
+      <div class="flist-head">
+        <h3 id="followListTitle">Followers</h3>
+        <button onclick="closeFollowList()">×</button>
+      </div>
+      <div class="flist-body" id="followListBody"></div>
+    </div>
+  </div>
 
 </div>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
-  
-
