@@ -901,6 +901,7 @@ async function loadMyProfile() {
   document.getElementById('myHandle').textContent = '@' + un;
   document.getElementById('myBio').textContent = currentProfile?.bio || '✨ Flickgram creator';
   const ab = document.getElementById('adminBtn');
+  updateDrawerProfile();
 if (ab) ab.style.display = currentProfile?.is_admin ? 'block' : 'none';
   const { data: myPosts } = await sb.from('videos').select('*').eq('username', un).order('created_at', { ascending: false });
   document.getElementById('myPosts').textContent = (myPosts || []).length;
@@ -1039,5 +1040,29 @@ async function adminDismiss(vid) {
     await sb.from('videos').update({ hidden: false }).eq('id', vid);
     busy(false); banner('Reports dismissed, video unhidden', false); loadAdmin();
   } catch(e) { busy(false); banner('Dismiss Error: ' + e.message); }
+}
+/* ================= SIDE DRAWER ================= */
+function openDrawer() {
+  updateDrawerProfile();
+  document.getElementById('drawerOverlay').classList.add('show');
+  document.getElementById('sideDrawer').classList.add('open');
+}
+function closeDrawer() {
+  document.getElementById('drawerOverlay').classList.remove('show');
+  document.getElementById('sideDrawer').classList.remove('open');
+}
+function updateDrawerProfile() {
+  const un = myUser();
+  const a = document.getElementById('drAvatar');
+  const n = document.getElementById('drName');
+  const h = document.getElementById('drHandle');
+  const ab = document.getElementById('drAdminBtn');
+  if (a) a.textContent = (un || 'U')[0].toUpperCase();
+  if (n) n.textContent = currentProfile?.display_name || un;
+  if (h) h.textContent = '@' + un;
+  if (ab) ab.style.display = currentProfile?.is_admin ? 'flex' : 'none';
+}
+function openCreatorHub() {
+  showBanner('🎬 Creator Hub & Monetization jald aa rahe hain!', false);
 }
 window.addEventListener('load', boot);
