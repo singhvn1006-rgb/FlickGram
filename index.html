@@ -39,10 +39,11 @@
   <!-- FEED -->
   <div class="screen" id="feed">
     <div class="topbar">
-      <button class="ftab" id="tabFollowing" onclick="switchFeed('following')">Following</button>
-      <button class="ftab active" id="tabForYou" onclick="switchFeed('foryou')">For You</button>
-      <button class="bell-btn" onclick="go('notifications')">🔔<span class="nb" id="notifBadge"></span></button>
-    </div>
+  <button class="hamb-btn" onclick="openDrawer()">☰</button>
+  <button class="ftab" id="tabFollowing" onclick="switchFeed('following')">Following</button>
+  <button class="ftab active" id="tabForYou" onclick="switchFeed('foryou')">For You</button>
+  <button class="bell-btn" onclick="go('notifications')">🔔<span class="nb" id="notifBadge"></span></button>
+</div>
     <div class="feed-scroll" id="feedScroll"></div>
     <div class="bnav">
       <button class="nitem active" id="nav_feed" onclick="go('feed')"><span class="ni">🏠</span><span>Home</span></button>
@@ -273,7 +274,56 @@
       </div>
     </div>
   </div>
+<!-- SIDE DRAWER MENU -->
+<div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+<aside class="drawer" id="sideDrawer">
+  <div class="drawer-head">
+    <div class="drawer-avatar" id="drAvatar">U</div>
+    <div class="drawer-user">
+      <div class="drawer-name" id="drName">User</div>
+      <div class="drawer-handle" id="drHandle">@user</div>
+    </div>
+  </div>
 
+  <div class="drawer-body">
+    <button class="drawer-item" onclick="closeDrawer(); go('profile')">
+      <span class="di">👤</span> My Profile
+    </button>
+    <button class="drawer-item" onclick="closeDrawer(); go('profile'); setTimeout(()=>switchPTab('saved'),200)">
+      <span class="di">🔖</span> Saved Videos
+    </button>
+    <button class="drawer-item" onclick="closeDrawer(); go('notifications')">
+      <span class="di">🔔</span> Notifications
+    </button>
+
+    <div class="drawer-sec">Creator & Monetization</div>
+    <button class="drawer-item" onclick="closeDrawer(); go('profile'); setTimeout(openEdit,200)">
+      <span class="di">⚙️</span> Edit Profile & Settings
+    </button>
+    <button class="drawer-item" onclick="closeDrawer(); openCreatorHub()">
+      <span class="di">💰</span> Creator Hub / Monetization <span class="drawer-badge">Soon</span>
+    </button>
+    <button class="drawer-item" onclick="closeDrawer(); showBanner('Coins & Gifting jald aa rahe hain!', false)">
+      <span class="di">🪙</span> Coins & Gifting <span class="drawer-badge">Soon</span>
+    </button>
+
+    <div class="drawer-sec">More</div>
+    <button class="drawer-item" id="drAdminBtn" style="display:none" onclick="closeDrawer(); go('admin')">
+      <span class="di">🛡️</span> Admin Panel
+    </button>
+    <button class="drawer-item" onclick="window.open('/privacy.html','_blank')">
+      <span class="di">🔒</span> Privacy Policy
+    </button>
+    <button class="drawer-item" onclick="window.open('/terms.html','_blank')">
+      <span class="di">📄</span> Terms & Conditions
+    </button>
+    <button class="drawer-item" onclick="closeDrawer(); logout()">
+      <span class="di">🚪</span> Logout
+    </button>
+  </div>
+
+  <div class="drawer-footer">Flickgram v1.0 • Made with ❤️</div>
+</aside>
 </div>
 <script src="app.js?v=8"></script>
   <script>
