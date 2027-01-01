@@ -1,0 +1,644 @@
+const SUPABASE_URL = 'https://pvxezidmqeibvxywbfej.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB2eGV6aWRtcWVpYnZ4eXdiZmVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MjM1ODgsImV4cCI6MjExNDI5OTU4OH0.TuqxZTu_nz8AXlJbVhAflS-YZeO5aBb2f6oWTQAiJAU';
+
+let sb = null;
+let currentUser = null, currentProfile = null;
+let videos = [], likesMap = {}, commentsMap = {}, followingList = [];
+let feedTab = 'foryou', profileTab = 'posts', exploreTag = '';
+let muted = true, isSignup = false, curVid = null, seenIds = new Set();
+let pendingFile = null, otherUser = null, prevScreen = 'explore';
+let camStream = null, recorder = null, chunks = [], camTimer = null, camSec = 0, camFacing = 'user';
+
+function banner(msg, isErr = true) {
+  const b = document.getElementById('banner');
+  b.textContent = msg;
+  b.style.background = isErr ? '#b91c1c' : '#065f46';
+  b.classList.add('show');
+  if (!isErr) setTimeout(() => b.classList.remove('show'), 3000);
+}
+function hideBanner() { document.getElementById('banner').classList.remove('show'); }
+function busy(on, txt = 'Processing...') {
+  document.getElementById('busyText').textContent = txt;
+  document.getElementById('busy').classList.toggle('show', on);
+}
+function myUser() {
+  return currentProfile?.username || currentUser?.user_metadata?.username || currentUser?.email?.split('@')[0] || 'user';
+}
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+function fmtV(n) {
+  n = Number(n) || 0;
+  return n >= 1e6 ? (n/1e6).toFixed(1)+'M' : n >= 1e3 ? (n/1e3).toFixed(1)+'K' : n;
+}
+
+window.addEventListener('error', e => banner('Error: ' + e.message));
+window.addEventListener('unhandledrejection', e => banner('Error: ' + (e.reason?.message || e.reason)));
+
+let fbTried = false;
+function boot() {
+  if (!window.supabase) {
+    if (!fbTried) {
+      fbTried = true;
+      const s = document.createElement('script');
+      s.src = 'https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
+      s.onload = boot;
+      s.onerror = () => banner('Supabase library load nahi hui');
+      document.head.appendChild(s);
+    } else banner('Supabase library load nahi hui');
+    return;
+  }
+  init();
+}
+
+async function init() {
+  try {
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const { data: { session } } = await sb.auth.getSession();
+    if (session?.user) {
+      currentUser = session.user;
+      await ensureProfile();
+      hideBanner();
+      go('feed');
+    } else {
+      hideBanner();
+      go('login');
+    }
+  } catch (e) { banner('Init Error: ' + e.message); }
+}
+
+async function ensureProfile() {
+  if (!currentUser || !sb) return;
+  let un = (currentUser.user_metadata?.username || currentUser.email?.split('@')[0] || 'user').toLowerCase().replace(/[^a-z0-9_]/g, '') || 'user';
+  const { data } = await sb.from('profiles').select('*').eq('id', currentUser.id).maybeSingle();
+  if (data) { currentProfile = data; return; }
+  const { data: ex } = await sb.from('profiles').select('id').eq('username', un).maybeSingle();
+  if (ex && ex.id !== currentUser.id) un += '_' + Math.random().toString(36).slice(2, 6);
+  const { data: ins } = await sb.from('profiles').upsert({
+    id: currentUser.id, username: un,
+    display_name: currentUser.user_metadata?.username || un,
+    bio: '✨ Flickgram creator'
+  }).select('*').maybeSingle();
+  currentProfile = ins || { id: currentUser.id, username: un, display_name: un, bio: '✨ Flickgram creator' };
+}
+
+function go(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById(name);
+  if (el) el.classList.add('active');
+  ['feed','explore','profile','upload'].forEach(n => {
+    const nav = document.getElementById('nav_' + n);
+    if (nav) nav.classList.toggle('active', n === name);
+  });
+  if (name === 'feed') loadFeed();
+  if (name === 'explore') loadExplore();
+  if (name === 'profile') loadMyProfile();
+  if (name === 'upload') resetUpload();
+}
+
+function toggleAuth() {
+  isSignup = !isSignup;
+  document.getElementById('usernameInput').style.display = isSignup ? 'block' : 'none';
+  document.getElementById('authBtn').textContent = isSignup ? 'Create Account' : 'Login';
+  document.getElementById('authSwitch').innerHTML = isSignup
+    ? 'Already have an account? <span onclick="toggleAuth()">Login</span>'
+    : 'New here? <span onclick="toggleAuth()">Create account</span>';
+  hideBanner();
+}
+
+async function handleAuth() {
+  if (!sb) { banner('Supabase connect nahi hua'); return; }
+  const btn = document.getElementById('authBtn');
+  const email = document.getElementById('emailInput').value.trim();
+  const pass = document.getElementById('passwordInput').value.trim();
+  const un = document.getElementById('usernameInput').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+  if (!email || !pass) { banner('Email aur password dono bharein'); return; }
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = 'Please wait...';
+  hideBanner();
+  try {
+    if (isSignup) {
+      if (un.length < 3) { banner('Username kam se kam 3 letters ka ho'); btn.disabled = false; btn.textContent = old; return; }
+      const { data, error } = await sb.auth.signUp({ email, password: pass, options: { data: { username: un } } });
+      if (error) { banner('Signup Error: ' + error.message); btn.disabled = false; btn.textContent = old; return; }
+      if (!data.session) {
+        const li = await sb.auth.signInWithPassword({ email, password: pass });
+        if (li.error) { banner('Account bana, login fail: ' + li.error.message); btn.disabled = false; btn.textContent = old; return; }
+        currentUser = li.data.user;
+      } else currentUser = data.user;
+      await ensureProfile();
+      btn.disabled = false; btn.textContent = old;
+      hideBanner(); banner('Welcome to Flickgram! 🎉', false);
+      go('feed');
+    } else {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+      if (error) { banner('Login Error: ' + error.message); btn.disabled = false; btn.textContent = old; return; }
+      currentUser = data.user;
+      await ensureProfile();
+      btn.disabled = false; btn.textContent = old;
+      hideBanner();
+      go('feed');
+    }
+  } catch (e) {
+    banner('Auth Error: ' + e.message);
+    btn.disabled = false; btn.textContent = old;
+  }
+}
+
+async function logout() {
+  if (sb) await sb.auth.signOut();
+  location.href = location.origin + location.pathname;
+}
+
+/* ================= FEED ================= */
+function switchFeed(tab) {
+  feedTab = tab;
+  document.getElementById('tabFollowing').classList.toggle('active', tab === 'following');
+  document.getElementById('tabForYou').classList.toggle('active', tab === 'foryou');
+  loadFeed();
+}
+
+async function loadFeed() {
+  if (!sb) return;
+  const box = document.getElementById('feedScroll');
+  try {
+    const { data: vids, error } = await sb.from('videos').select('*').order('created_at', { ascending: false });
+    if (error) banner('Videos Load Error: ' + error.message);
+    videos = vids || [];
+    if (currentUser) {
+      const { data: fol } = await sb.from('follows').select('following_username').eq('follower_id', currentUser.id);
+      followingList = (fol || []).map(f => f.following_username);
+    }
+    let list = feedTab === 'following' ? videos.filter(v => followingList.includes(v.username)) : videos;
+    if (!list.length) {
+      box.innerHTML = `<div class="empty"><div style="font-size:38px">🎬</div><div>Koi video nahi mili. Create (+) se upload karein!</div><button onclick="go('upload')">Create Video</button></div>`;
+      return;
+    }
+    const ids = list.map(v => v.id);
+    const [lr, cr] = await Promise.all([
+      sb.from('likes').select('*').in('video_id', ids),
+      sb.from('comments').select('*').in('video_id', ids)
+    ]);
+    likesMap = {}; commentsMap = {};
+    (lr.data || []).forEach(l => (likesMap[l.video_id] ||= []).push(l.user_id));
+    (cr.data || []).forEach(c => (commentsMap[c.video_id] ||= []).push(c));
+
+    box.innerHTML = '';
+    list.forEach((v, i) => {
+      const card = document.createElement('div');
+      card.className = 'vcard';
+      card.dataset.id = v.id;
+      const liked = (likesMap[v.id] || []).includes(currentUser?.id);
+      const lc = (likesMap[v.id] || []).length;
+      const cc = (commentsMap[v.id] || []).length;
+      const isF = followingList.includes(v.username);
+      const own = v.username === myUser();
+      const cap = esc(v.caption).replace(/(#[\w]+)/g, '<span class="tag">$1</span>');
+
+      card.innerHTML = `
+        <div class="vfallback">Loading video…</div>
+        <video src="${v.video_url}" loop muted playsinline preload="${i < 2 ? 'auto' : 'metadata'}"></video>
+        <button class="mute" onclick="event.stopPropagation();toggleMute(this)">${muted ? '🔇' : '🔊'}</button>
+        <div class="cicon">▶️</div>
+        <div class="ov-right">
+          <div class="av-wrap">
+            <div class="av" onclick="event.stopPropagation();openUser('${esc(v.username)}')">${(v.username || 'U')[0].toUpperCase()}</div>
+            ${own ? '' : `<div class="fplus ${isF ? 'following' : ''}" onclick="event.stopPropagation();toggleFollow('${esc(v.username)}')">${isF ? '✓' : '+'}</div>`}
+          </div>
+          <div class="act ${liked ? 'liked' : ''}" onclick="event.stopPropagation();toggleLike('${v.id}')">
+            <div class="ic">${liked ? '❤️' : '🤍'}</div><div>${lc}</div>
+          </div>
+          <div class="act" onclick="event.stopPropagation();openComments('${v.id}')">
+            <div class="ic">💬</div><div>${cc}</div>
+          </div>
+          <div class="act" onclick="event.stopPropagation();shareVideo('${v.id}')">
+            <div class="ic">↗️</div><div>Share</div>
+          </div>
+          ${own
+            ? `<div class="act" onclick="event.stopPropagation();deleteVideo('${v.id}')"><div class="ic">🗑️</div><div>Delete</div></div>`
+            : `<div class="act" onclick="event.stopPropagation();reportVideo('${v.id}')"><div class="ic">🚩</div><div>Report</div></div>`}
+        </div>
+        <div class="ov-bottom">
+          <div class="uname" onclick="event.stopPropagation();openUser('${esc(v.username)}')">@${esc(v.username)}</div>
+          <div class="cap">${cap}</div>
+          <div class="vline">👁️ ${fmtV(v.views)} views</div>
+        </div>
+        <div class="pwrap"><div class="pfill"></div></div>
+      `;
+
+      const vid = card.querySelector('video');
+      const fb = card.querySelector('.vfallback');
+      const fill = card.querySelector('.pfill');
+      const ci = card.querySelector('.cicon');
+      vid.muted = muted;
+      vid.onloadeddata = () => fb.style.display = 'none';
+      vid.onerror = () => fb.textContent = 'Video load nahi hua';
+      vid.ontimeupdate = () => { if (vid.duration) fill.style.width = (vid.currentTime / vid.duration * 100) + '%'; };
+
+      let lt = 0;
+      card.onclick = e => {
+        const now = Date.now();
+        if (now - lt < 280) {
+          dblLike(v.id, e.clientX - card.getBoundingClientRect().left, e.clientY - card.getBoundingClientRect().top);
+          lt = 0;
+        } else {
+          lt = now;
+          setTimeout(() => {
+            if (lt === now) {
+              if (vid.paused) { vid.play().catch(()=>{}); ci.classList.add('show'); setTimeout(()=>ci.classList.remove('show'), 400); }
+              else { vid.pause(); ci.textContent = '⏸️'; ci.classList.add('show'); setTimeout(()=>ci.classList.remove('show'), 400); }
+            }
+          }, 290);
+        }
+      };
+      box.appendChild(card);
+    });
+
+    const obs = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        const vid = en.target.querySelector('video');
+        if (!vid) return;
+        if (en.isIntersecting) {
+          vid.muted = muted;
+          vid.play().catch(()=>{});
+          const id = en.target.dataset.id;
+          if (!seenIds.has(id)) { seenIds.add(id); sb.rpc('increment_video_view', { vid: id }).catch(()=>{}); }
+        } else vid.pause();
+      });
+    }, { threshold: 0.65 });
+    box.querySelectorAll('.vcard').forEach(c => obs.observe(c));
+  } catch (e) { banner('Feed Error: ' + e.message); }
+}
+
+async function dblLike(id, x, y) {
+  if (!currentUser) return;
+  if (!(likesMap[id] || []).includes(currentUser.id)) {
+    await sb.from('likes').insert({ video_id: id, user_id: currentUser.id });
+    await loadFeed();
+  }
+  const c = document.querySelector(`.vcard[data-id="${id}"]`);
+  if (c) {
+    const h = document.createElement('div');
+    h.className = 'fheart'; h.textContent = '❤️';
+    h.style.left = x + 'px'; h.style.top = y + 'px';
+    c.appendChild(h); setTimeout(() => h.remove(), 700);
+  }
+}
+function toggleMute(btn) {
+  muted = !muted;
+  document.querySelectorAll('.vcard video').forEach(v => v.muted = muted);
+  document.querySelectorAll('.mute').forEach(b => b.textContent = muted ? '🔇' : '🔊');
+}
+async function toggleLike(id) {
+  if (!currentUser) return;
+  if ((likesMap[id] || []).includes(currentUser.id))
+    await sb.from('likes').delete().eq('video_id', id).eq('user_id', currentUser.id);
+  else await sb.from('likes').insert({ video_id: id, user_id: currentUser.id });
+  await loadFeed();
+}
+async function toggleFollow(un) {
+  if (!currentUser || un === myUser()) return;
+  if (followingList.includes(un))
+    await sb.from('follows').delete().eq('follower_id', currentUser.id).eq('following_username', un);
+  else await sb.from('follows').insert({ follower_id: currentUser.id, following_username: un });
+  await loadFeed();
+}
+async function deleteVideo(id) {
+  if (!confirm('Video delete karein?')) return;
+  const v = videos.find(x => x.id === id);
+  busy(true, 'Deleting...');
+  await sb.from('videos').delete().eq('id', id).eq('user_id', currentUser.id);
+  const m = '/storage/v1/object/public/videos/';
+  if (v?.video_url?.includes(m)) {
+    const p = v.video_url.split(m)[1];
+    if (p) await sb.storage.from('videos').remove([p]);
+  }
+  busy(false); banner('Video deleted', false); loadFeed();
+}
+function reportVideo() { const r = prompt('Report reason:', 'spam'); if (r) banner('Report darj ho gayi', false); }
+function shareVideo(id) {
+  const url = location.origin + location.pathname + '?v=' + id;
+  if (navigator.share) navigator.share({ title: 'Flickgram', text: 'Check this!', url }).catch(()=>{});
+  else { navigator.clipboard?.writeText(url); banner('Link copied!', false); }
+}
+
+/* ================= COMMENTS ================= */
+function openComments(id) {
+  curVid = id;
+  document.getElementById('commentModal').classList.add('active');
+  renderComments();
+}
+function closeComments() {
+  document.getElementById('commentModal').classList.remove('active');
+  curVid = null;
+}
+function renderComments() {
+  const list = document.getElementById('commentsList');
+  const cs = commentsMap[curVid] || [];
+  document.getElementById('commentCount').textContent = `Comments (${cs.length})`;
+  list.innerHTML = cs.length
+    ? cs.map(c => `<div class="citem"><div class="cav">${(c.username||'U')[0].toUpperCase()}</div><div><div class="cname">@${esc(c.username)}</div><div class="ctext">${esc(c.text)}</div></div></div>`).join('')
+    : '<p style="color:#666;text-align:center;padding:36px 0;">No comments yet!</p>';
+}
+async function postComment() {
+  const inp = document.getElementById('commentInput');
+  const t = inp.value.trim();
+  if (!t || !curVid || !currentUser) return;
+  await sb.from('comments').insert({ video_id: curVid, user_id: currentUser.id, username: myUser(), text: t });
+  inp.value = ''; await loadFeed(); renderComments();
+}
+
+/* ================= EXPLORE + USERS ================= */
+let exTimer = null;
+function debounceExplore() { clearTimeout(exTimer); exTimer = setTimeout(loadExplore, 300); }
+function setTag(t, el) {
+  exploreTag = t;
+  document.querySelectorAll('#exploreChips .chip').forEach(c => c.classList.remove('active'));
+  if (el) el.classList.add('active');
+  loadExplore();
+}
+async function loadExplore() {
+  if (!sb) return;
+  const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+  const tag = exploreTag.toLowerCase();
+  const uSec = document.getElementById('usersSection');
+  const grid = document.getElementById('exploreGrid');
+  try {
+    const [pr, vr] = await Promise.all([
+      sb.from('profiles').select('*').limit(200),
+      sb.from('videos').select('*').order('created_at', { ascending: false })
+    ]);
+    const profs = pr.data || [], vids = vr.data || [];
+    let us = profs.filter(p => {
+      const un = (p.username || '').toLowerCase(), dn = (p.display_name || '').toLowerCase();
+      return !q ? un !== myUser().toLowerCase() : (un.includes(q) || dn.includes(q));
+    });
+    us.sort((a, b) => ((a.username||'').toLowerCase().startsWith(q) ? 0 : 1) - ((b.username||'').toLowerCase().startsWith(q) ? 0 : 1));
+
+    uSec.innerHTML = us.length
+      ? `<div class="sec-title">Users (${us.length})</div>` + us.slice(0, 10).map(u => `
+          <div class="urow" onclick="openUser('${esc(u.username)}')">
+            <div class="uav">${(u.username||'U')[0].toUpperCase()}</div>
+            <div class="uinfo"><div class="uname">${esc(u.display_name || u.username)}</div><div class="uhandle">@${esc(u.username)}</div></div>
+            <button class="ubtn">View</button>
+          </div>`).join('')
+      : (q ? `<div class="sec-title">Users</div><p style="color:#666;font-size:13px;">Koi user nahi mila</p>` : '');
+
+    const list = vids.filter(v => {
+      const txt = ((v.caption || '') + ' ' + (v.username || '')).toLowerCase();
+      return (!q || txt.includes(q)) && (!tag || txt.includes(tag));
+    });
+    grid.innerHTML = list.length
+      ? list.map(v => `<div class="ex-item" onclick="openFromExplore('${v.id}')"><video src="${v.video_url}" muted playsinline preload="metadata"></video><div class="vw">▶ ${fmtV(v.views)}</div></div>`).join('')
+      : '<p style="grid-column:1/-1;color:#666;text-align:center;padding:28px;">Koi video nahi mili</p>';
+  } catch (e) { banner('Explore Error: ' + e.message); }
+}
+function openFromExplore(id) {
+  pendingDeep(id);
+  go('feed');
+  switchFeed('foryou');
+}
+function pendingDeep(id) {
+  setTimeout(() => {
+    const c = document.querySelector(`.vcard[data-id="${id}"]`);
+    if (c) c.scrollIntoView({ behavior: 'smooth' });
+  }, 400);
+}
+
+/* ================= OTHER USER PROFILE ================= */
+function backOther() { go(prevScreen); }
+async function openUser(un) {
+  if (!un || !sb) return;
+  if (un === myUser()) { go('profile'); return; }
+  const act = document.querySelector('.screen.active');
+  if (act && act.id !== 'otherProfile') prevScreen = act.id;
+  otherUser = un;
+  go('otherProfile');
+  document.getElementById('opTop').textContent = un;
+  document.getElementById('opAv').textContent = un[0].toUpperCase();
+  document.getElementById('opName').textContent = un;
+  document.getElementById('opHandle').textContent = '@' + un;
+  document.getElementById('opBio').textContent = 'Loading...';
+  document.getElementById('opGrid').innerHTML = '';
+
+  try {
+    const pr = await sb.from('profiles').select('*').eq('username', un).maybeSingle();
+    const p = pr.data;
+    const targetId = p?.id;
+    const [postsR, folR, fwersR, myFolR, tFolR] = await Promise.all([
+      sb.from('videos').select('*').eq('username', un).order('created_at', { ascending: false }),
+      sb.from('follows').select('id').eq('following_username', un),
+      targetId ? sb.from('follows').select('id').eq('follower_id', targetId) : Promise.resolve({ data: [] }),
+      sb.from('follows').select('following_username').eq('follower_id', currentUser.id)
+    ]);
+    followingList = (myFolR.data || []).map(f => f.following_username);
+    const posts = postsR.data || [];
+    document.getElementById('opName').textContent = p?.display_name || un;
+    document.getElementById('opBio').textContent = p?.bio || '✨ Flickgram creator';
+    document.getElementById('opPosts').textContent = posts.length;
+    document.getElementById('opFollowers').textContent = (folR.data || []).length;
+    document.getElementById('opFollowing').textContent = (fwersR.data || []).length;
+
+    const isF = followingList.includes(un);
+    const btn = document.getElementById('opFollowBtn');
+    btn.textContent = isF ? 'Following ✓' : 'Follow';
+    btn.style.background = isF ? '#242424' : '#ff0050';
+
+    const grid = document.getElementById('opGrid');
+    grid.innerHTML = posts.length
+      ? posts.map(v => `<div class="gitem" onclick="openFromExplore('${v.id}')"><video src="${v.video_url}" muted playsinline preload="metadata"></video></div>`).join('')
+      : '<p style="grid-column:1/-1;color:#666;text-align:center;padding:36px;">No posts yet</p>';
+  } catch (e) { banner('Profile Error: ' + e.message); }
+}
+async function toggleFollowOther() {
+  if (!otherUser) return;
+  if (followingList.includes(otherUser))
+    await sb.from('follows').delete().eq('follower_id', currentUser.id).eq('following_username', otherUser);
+  else await sb.from('follows').insert({ follower_id: currentUser.id, following_username: otherUser });
+  await openUser(otherUser);
+}
+
+/* ================= UPLOAD & CAMERA ================= */
+function resetUpload() {
+  pendingFile = null;
+  document.getElementById('videoFile').value = '';
+  document.getElementById('captionInput').value = '';
+  document.getElementById('previewVideo').src = '';
+  document.getElementById('previewWrap').style.display = 'none';
+  document.getElementById('uploadBoxText').textContent = 'Tap to select video or record above';
+  document.getElementById('postBtn').disabled = true;
+  document.getElementById('postBtn').textContent = 'Post';
+}
+document.getElementById('videoFile').addEventListener('change', e => {
+  if (e.target.files[0]) setFile(e.target.files[0]);
+});
+function setFile(f) {
+  pendingFile = f;
+  document.getElementById('previewVideo').src = URL.createObjectURL(f);
+  document.getElementById('previewWrap').style.display = 'block';
+  document.getElementById('uploadBoxText').textContent = 'Tap to change video';
+  document.getElementById('postBtn').disabled = false;
+}
+function getMime() {
+  const arr = ['video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  for (const t of arr) if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
+  return '';
+}
+async function compress(file) {
+  if (file.size <= 3 * 1024 * 1024) return file;
+  return new Promise(res => {
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.src = URL.createObjectURL(file);
+    v.onloadedmetadata = () => {
+      const sc = Math.min(1, 480 / Math.max(v.videoWidth, v.videoHeight));
+      const w = Math.max(2, Math.round(v.videoWidth * sc)), h = Math.max(2, Math.round(v.videoHeight * sc));
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const ctx = c.getContext('2d'), st = c.captureStream(24);
+      if (v.captureStream) v.captureStream().getAudioTracks().forEach(t => st.addTrack(t));
+      const m = getMime();
+      const rec = new MediaRecorder(st, { mimeType: m || undefined, videoBitsPerSecond: 700000 });
+      const ch = [];
+      rec.ondataavailable = e => { if (e.data.size) ch.push(e.data); };
+      rec.onstop = () => {
+        URL.revokeObjectURL(v.src);
+        const b = new Blob(ch, { type: m || 'video/webm' });
+        res(new File([b], 'vid_' + Date.now() + ((m||'').includes('mp4') ? '.mp4' : '.webm'), { type: b.type }));
+      };
+      rec.start(); v.play().catch(()=>{});
+      const dr = () => {
+        if (v.ended) { try { rec.stop(); } catch(e){} return; }
+        ctx.drawImage(v, 0, 0, w, h); requestAnimationFrame(dr);
+      };
+      v.onended = () => { try { rec.stop(); } catch(e){} };
+      dr();
+    };
+    v.onerror = () => res(file);
+  });
+}
+async function openCamera() {
+  document.getElementById('cameraModal').classList.add('active');
+  await startCam();
+}
+async function startCam() {
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: camFacing }, audio: true });
+    document.getElementById('camPreview').srcObject = camStream;
+  } catch (e) { banner('Camera permission nahi mili'); closeCam(); }
+}
+function switchCam() {
+  camFacing = camFacing === 'user' ? 'environment' : 'user';
+  if (!recorder || recorder.state !== 'recording') startCam();
+}
+function closeCam() {
+  document.getElementById('cameraModal').classList.remove('active');
+  clearInterval(camTimer);
+  if (recorder?.state === 'recording') try { recorder.stop(); } catch(e){}
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+}
+function toggleRec() {
+  const b = document.getElementById('recBtn');
+  if (recorder?.state === 'recording') {
+    recorder.stop(); b.classList.remove('recording'); clearInterval(camTimer);
+  } else {
+    if (!camStream) return;
+    chunks = [];
+    const m = getMime();
+    recorder = new MediaRecorder(camStream, m ? { mimeType: m } : undefined);
+    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    recorder.onstop = () => {
+      const um = recorder.mimeType || m || 'video/webm';
+      const b = new Blob(chunks, { type: um });
+      const f = new File([b], 'rec_' + Date.now() + (um.includes('mp4') ? '.mp4' : '.webm'), { type: b.type });
+      closeCam(); go('upload'); setFile(f);
+    };
+    recorder.start(); b.classList.add('recording');
+    camSec = 0;
+    camTimer = setInterval(() => {
+      camSec++; document.getElementById('camTimer').textContent = camSec + 's / 15s';
+      if (camSec >= 15) toggleRec();
+    }, 1000);
+  }
+}
+async function publishVideo() {
+  if (!pendingFile || !currentUser) return;
+  const btn = document.getElementById('postBtn');
+  btn.disabled = true; btn.textContent = 'Processing...';
+  try {
+    if (pendingFile.size > 3 * 1024 * 1024) {
+      busy(true, 'Compressing video...');
+      pendingFile = await compress(pendingFile);
+    }
+    busy(true, 'Uploading video...');
+    const ext = pendingFile.name.split('.').pop() || 'webm';
+    const path = `${currentUser.id}/${Date.now()}.${ext}`;
+    const { error: ue } = await sb.storage.from('videos').upload(path, pendingFile);
+    if (ue) { busy(false); banner('Upload fail: ' + ue.message); btn.disabled = false; btn.textContent = 'Post'; return; }
+    const { data: { publicUrl } } = sb.storage.from('videos').getPublicUrl(path);
+    const { error: de } = await sb.from('videos').insert({
+      user_id: currentUser.id, username: myUser(),
+      caption: document.getElementById('captionInput').value.trim(),
+      video_url: publicUrl
+    });
+    if (de) { busy(false); banner('DB Error: ' + de.message); btn.disabled = false; btn.textContent = 'Post'; return; }
+    busy(false); resetUpload(); hideBanner(); banner('Video uploaded! 🎉', false); go('feed');
+  } catch (e) {
+    busy(false); banner('Upload Error: ' + e.message);
+    btn.disabled = false; btn.textContent = 'Post';
+  }
+}
+
+/* ================= MY PROFILE ================= */
+function switchPTab(t) {
+  profileTab = t;
+  document.getElementById('ptabPosts').classList.toggle('active', t === 'posts');
+  document.getElementById('ptabLiked').classList.toggle('active', t === 'liked');
+  loadMyProfile();
+}
+async function loadMyProfile() {
+  if (!currentUser || !sb) return;
+  await ensureProfile();
+  const un = myUser();
+  document.getElementById('myAv').textContent = un[0].toUpperCase();
+  document.getElementById('myName').textContent = currentProfile?.display_name || un;
+  document.getElementById('myHandle').textContent = '@' + un;
+  document.getElementById('myBio').textContent = currentProfile?.bio || '✨ Flickgram creator';
+
+  const { data: myPosts } = await sb.from('videos').select('*').eq('username', un).order('created_at', { ascending: false });
+  document.getElementById('myPosts').textContent = (myPosts || []).length;
+  const { data: fol } = await sb.from('follows').select('id').eq('following_username', un);
+  document.getElementById('myFollowers').textContent = (fol || []).length;
+  const { data: fwing } = await sb.from('follows').select('id').eq('follower_id', currentUser.id);
+  document.getElementById('myFollowing').textContent = (fwing || []).length;
+
+  let list = profileTab === 'posts' ? (myPosts || []) : [];
+  if (profileTab === 'liked') {
+    const { data: lr } = await sb.from('likes').select('video_id').eq('user_id', currentUser.id);
+    const ids = (lr || []).map(l => l.video_id);
+    if (ids.length) {
+      const { data: lv } = await sb.from('videos').select('*').in('id', ids);
+      list = lv || [];
+    }
+  }
+  const grid = document.getElementById('myGrid');
+  grid.innerHTML = list.length
+    ? list.map(v => `<div class="gitem" onclick="openFromExplore('${v.id}')"><video src="${v.video_url}" muted playsinline preload="metadata"></video></div>`).join('')
+    : `<p style="grid-column:1/-1;color:#666;text-align:center;padding:36px;">${profileTab === 'posts' ? 'No posts yet' : 'No liked videos yet'}</p>`;
+}
+function openEdit() {
+  document.getElementById('editName').value = currentProfile?.display_name || myUser();
+  document.getElementById('editBio').value = currentProfile?.bio || '';
+  document.getElementById('editSheet').classList.add('active');
+}
+function closeEdit() { document.getElementById('editSheet').classList.remove('active'); }
+async function saveEdit() {
+  const { error } = await sb.from('profiles').update({
+    display_name: document.getElementById('editName').value.trim() || myUser(),
+    bio: document.getElementById('editBio').value.trim()
+  }).eq('id', currentUser.id);
+  if (error) { banner('Save Error: ' + error.message); return; }
+  await ensureProfile(); closeEdit(); loadMyProfile();
+}
+
+window.addEventListener('load', boot);
