@@ -418,10 +418,10 @@
 
   // Watch for screen changes / login to init realtime
   setInterval(() => {
-    injectProfileButtons();
-    if (window.currentUser && window.sb && !incomingChannel) {
-      listenIncoming();
-    }
-  }, 2000);
+  injectProfileButtons();
+  if (typeof currentUser !== 'undefined' && currentUser && typeof sb !== 'undefined' && sb && !incomingChannel) {
+    listenIncoming();
+  }
+}, 2000);
 
 })();
