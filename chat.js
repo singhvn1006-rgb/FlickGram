@@ -164,20 +164,29 @@
   }
 
   function subscribeMessages(otherId) {
-    if (chatChannel && sb) sb.removeChannel(chatChannel);
-    chatChannel = sb.channel('chat_' + currentUser.id)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, payload => {
-        const m = payload.new;
-        if (!chatWith) return;
-        if (
-          (m.sender_id === currentUser.id && m.receiver_id === otherId) ||
-          (m.sender_id === otherId && m.receiver_id === currentUser.id)
-        ) {
-          loadMessages(otherId);
-        }
-      })
-      .subscribe();
-  }
+  if (chatChannel && sb) sb.removeChannel(chatChannel);
+
+  chatChannel = sb.channel('chat_' + currentUser.id)
+    .on('postgres_changes', {
+      event: 'INSERT',
+      schema: 'public',
+      table: 'messages',
+      filter: `receiver_id=eq.${currentUser.id}`
+    }, payload => {
+      if (chatWith) loadMessages(chatWith.id);
+    })
+    .on('postgres_changes', {
+      event: 'INSERT',
+      schema: 'public',
+      table: 'messages',
+      filter: `sender_id=eq.${currentUser.id}`
+    }, payload => {
+      if (chatWith) loadMessages(chatWith.id);
+    })
+    .subscribe((status, err) => {
+      console.log('Chat channel status:', status, err);
+    });
+}
 
   window.sendChatMsg = async function () {
     const inp = document.getElementById('chatInput');
