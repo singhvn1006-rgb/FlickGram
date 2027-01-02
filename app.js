@@ -619,20 +619,30 @@ async function loadExplore() {
       sb.from('videos').select('*').order('created_at', { ascending: false }).limit(100)
     ]);
     const profs = pr.data || [], vids = vr.data || [];
-    let us = profs.filter(p => {
-      const un = (p.username || '').toLowerCase(), dn = (p.display_name || '').toLowerCase();
-      if (blockedSet.has(un)) return false;
-      return !q ? un !== myUser().toLowerCase() : (un.includes(q) || dn.includes(q));
-    });
-    us.sort((a, b) => ((a.username||'').toLowerCase().startsWith(q) ? 0 : 1) - ((b.username||'').toLowerCase().startsWith(q) ? 0 : 1));
-    uSec.innerHTML = us.length
-      ? `<div class="sec-title">Users (${us.length})</div>` + us.slice(0, 10).map(u => `
-          <div class="urow" onclick="openUser('${esc(u.username)}')">
-            <div class="uav">${(u.username||'U')[0].toUpperCase()}</div>
-            <div class="uinfo"><div class="uname">${esc(u.display_name || u.username)}</div><div class="uhandle">@${esc(u.username)}</div></div>
-            <button class="ubtn">View</button>
-          </div>`).join('')
-      : (q ? `<div class="sec-title">Users</div><p style="color:#666;font-size:13px;">Koi user nahi mila</p>` : '');
+    let us = [];
+if (q) {
+  us = profs.filter(p => {
+    const un = (p.username || '').toLowerCase(), dn = (p.display_name || '').toLowerCase();
+    if (blockedSet.has(un)) return false;
+    return (un.includes(q) || dn.includes(q));
+  });
+  us.sort((a, b) => ((a.username||'').toLowerCase().startsWith(q) ? 0 : 1) - ((b.username||'').toLowerCase().startsWith(q) ? 0 : 1));
+}
+
+if (!q) {
+  uSec.innerHTML = '';
+  uSec.style.display = 'none';
+} else {
+  uSec.style.display = 'flex';
+  uSec.innerHTML = us.length
+    ? `<div class="sec-title">Users (${us.length})</div>` + us.slice(0, 10).map(u => `
+        <div class="urow" onclick="openUser('${esc(u.username)}')">
+          <div class="uav">${(u.username||'U')[0].toUpperCase()}</div>
+          <div class="uinfo"><div class="uname">${esc(u.display_name || u.username)}</div><div class="uhandle">@${esc(u.username)}</div></div>
+          <button class="ubtn">View</button>
+        </div>`).join('')
+    : `<div class="sec-title">Users</div><p style="color:#666;font-size:13px;">Koi user nahi mila</p>`;
+}
     const list = vids.filter(v => {
       if (blockedSet.has(v.username)) return false;
       if (v.hidden && v.username !== myUser()) return false;
