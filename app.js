@@ -17,6 +17,7 @@ let bookmarkedSet = new Set();
 let replyToComment = null;
 
 function banner(msg, isErr = true) {
+  function showBanner(msg, isErr = true) { banner(msg, isErr); }
   const b = document.getElementById('banner'); if (!b) return;
   b.textContent = msg; b.style.background = isErr ? '#b91c1c' : '#065f46';
   b.classList.add('show');
