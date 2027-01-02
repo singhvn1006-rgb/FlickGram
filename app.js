@@ -18,6 +18,7 @@ let replyToComment = null;
 
 function banner(msg, isErr = true) {
   function showBanner(msg, isErr = true) { banner(msg, isErr); }
+  function showBanner(msg, isErr = true) { banner(msg, isErr); }
   const b = document.getElementById('banner'); if (!b) return;
   b.textContent = msg; b.style.background = isErr ? '#b91c1c' : '#065f46';
   b.classList.add('show');
@@ -679,6 +680,10 @@ function updateBlockBtn(un) {
 async function openUser(un) {
   if (!un || !sb) return;
   if (un === myUser()) { go('profile'); return; }
+  const si = document.getElementById('searchInput');
+if (si) si.value = '';
+const usEl = document.getElementById('usersSection');
+if (usEl) { usEl.innerHTML = ''; usEl.style.display = 'none'; }
   const act = document.querySelector('.screen.active');
   if (act && act.id !== 'otherProfile') prevScreen = act.id;
   otherUser = un; go('otherProfile');
