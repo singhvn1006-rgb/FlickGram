@@ -662,7 +662,13 @@ function openFromExplore(id) {
 }
 
 /* ================= OTHER PROFILE + BLOCK ================= */
-function backOther() { go(prevScreen); }
+function backOther() {
+  const si = document.getElementById('searchInput');
+  if (si) si.value = '';
+  const usEl = document.getElementById('usersSection');
+  if (usEl) { usEl.innerHTML = ''; usEl.style.display = 'none'; }
+  go(prevScreen);
+}
 function updateBlockBtn(un) {
   const b = document.getElementById('opBlockBtn'); if (!b) return;
   const bl = blockedSet.has(un);
